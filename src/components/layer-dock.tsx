@@ -15,6 +15,8 @@ const layers = {
   air: { label: "lucht", color: "#ffd54f" },
   parking: { label: "park", color: "#7dff7a" },
   water: { label: "water", color: "#5aa9ff" },
+  cameras: { label: "camera", color: "#f472b6" },
+  luchtfoto: { label: "foto", color: "#d6c7a1" },
   radar: { label: "radar", color: "#8fb8ff" },
   heatmap: { label: "hitte", color: "#ff8a3d" },
   pois: { label: "poi", color: "#7dd3fc" },
@@ -23,14 +25,17 @@ const layers = {
 interface LayerDockProps {
   visible: Record<LayerName, boolean>;
   onToggle: (layer: LayerName) => void;
+  /** on a right click: only `layer`, or everything but it when it already shows alone */
+  onSolo: (layer: LayerName) => void;
   className?: string;
 }
 
 /**
  * the layer switches, on the map they switch. one row you swipe sideways. an edge fades out
- * only while there are more switches past it, so a faded edge reads as "more this way"
+ * only while there are more switches past it, so a faded edge reads as "more this way".
+ * a right click shows that layer alone, a second one everything but it
  */
-export function LayerDock({ visible, onToggle, className }: LayerDockProps) {
+export function LayerDock({ visible, onToggle, onSolo, className }: LayerDockProps) {
   return (
     <div className={cn("overflow-clip glass", className)}>
       <div className="scroll-x flex gap-1 overflow-x-auto overscroll-x-contain p-1">
@@ -43,6 +48,10 @@ export function LayerDock({ visible, onToggle, className }: LayerDockProps) {
               ref={hapticTrigger}
               aria-pressed={visible[layer]}
               onClick={() => onToggle(layer)}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                onSolo(layer);
+              }}
               className={cn(
                 "flex shrink-0 pressable items-center gap-1.5 px-2.5 py-1.5 label hover:text-text",
                 visible[layer] && "bg-white/8 text-text",

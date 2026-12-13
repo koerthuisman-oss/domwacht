@@ -12,6 +12,7 @@ import { loadTrains } from "#lib/trains.server";
 import type { Incident, PastIncident } from "#lib/types";
 import { loadWarnings } from "#lib/warnings.server";
 import { loadWaterLevels } from "#lib/water.server";
+import { loadWebcams } from "#lib/webcams.server";
 import { loadWeather } from "#lib/weather.server";
 import { DurableObject, env } from "cloudflare:workers";
 // oxlint-disable-next-line import/no-namespace
@@ -57,6 +58,8 @@ export class FeedHub extends DurableObject<Env> {
   #parking = new Feed(2 * minute, loadParking);
   #water = new Feed(10 * minute, loadWaterLevels);
   #energy = new Feed(15 * minute, loadEnergy);
+  // windy's image urls run out after 10 minutes, a browser may hold one for 4 more
+  #webcams = new Feed(4 * minute, loadWebcams);
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
@@ -157,6 +160,10 @@ export class FeedHub extends DurableObject<Env> {
 
   energy() {
     return this.#energy.read();
+  }
+
+  webcams() {
+    return this.#webcams.read();
   }
 }
 

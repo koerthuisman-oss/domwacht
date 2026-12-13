@@ -13,6 +13,8 @@ without a key:
 - [p2000-online.net](https://www.p2000-online.net): decoded p2000 pages of veiligheidsregio utrecht,
   archived in the durable object for the heatmap and the day chart
 - [pdok locatieserver](https://www.pdok.nl): geocoding of the p2000 messages
+- [pdok luchtfoto](https://www.pdok.nl): this year's
+  aerial photo of the netherlands, under the data when the "foto" layer is on
 - [adsb.lol](https://adsb.lol): aircraft, with helicopters and trauma helicopters (callsign LIFE…)
   marked
 - [ndw](https://opendata.ndw.nu): jams, accidents, obstacles, closures, roadworks and bridge openings
@@ -30,11 +32,17 @@ without a key:
   in them, shown from zoom 14
 - [openstreetmap](https://www.openstreetmap.org) via overpass: train and tram stations,
   hospitals, fire stations, police stations and ambulance posts, shown at every zoom
+- [gemeente utrecht](https://data.overheid.nl/dataset/utrecht-oov-cameraregister-openbaar-20251125):
+  the city's camera register, the public order cameras and the ones that count passers-by in the
+  centre. where they are, not what they see: the city publishes no images
 
 with a free key, see `.dev.vars.example`:
 
 - [ns](https://apiportal.ns.nl): train positions (`NS_API_KEY`). a train glides along the
   nearest track at its speed until its next position comes in
+- [windy](https://api.windy.com/webcams): the live webcams in the province (`WINDY_API_KEY`). a
+  click shows the latest image, linked to its page on windy. the free tier's image links run out
+  after 10 minutes, so the feed refreshes every 4
 
 parked, built but switched off (`grep -rn "parked:" src` finds every spot):
 
@@ -63,6 +71,8 @@ pnpm dev
   openstreetmap
 - `pnpm province` regenerates `src/lib/province.gen.json`, the border of the province, from the
   kadaster's administrative boundaries on [pdok](https://www.pdok.nl)
+- `pnpm cameras` regenerates `src/lib/cameras.gen.json`, the city's street cameras, from its
+  camera register
 
 ## feeds
 

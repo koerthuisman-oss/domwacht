@@ -13,6 +13,7 @@ import {
   layerNames,
   parkingPoints,
   placePoints,
+  cameraPoints,
   provinceShapes,
   roadPoints,
   selectIncident,
@@ -22,8 +23,12 @@ import {
   trainPoints,
   vehiclePoints,
   waterPoints,
+  readWebcam,
+  setBasemapLines,
+  webcamPoints,
 } from "#lib/map-layers";
-import type { LayerName } from "#lib/map-layers";
+import { panWithTrackpad } from "#lib/trackpad";
+import type { LayerName, WebcamProperties } from "#lib/map-layers";
 import { center } from "#lib/region";
 import type {
   Aircraft,
@@ -36,6 +41,7 @@ import type {
   Train,
   Vehicle,
   WaterLevel,
+  Webcam,
 } from "#lib/types";
 import { cn } from "cn";
 import type { GeoJSONSource, Map as MapLibre, Popup } from "maplibre-gl";
@@ -51,6 +57,7 @@ interface CityMapProps {
   airQuality: Array<AirQuality>;
   parking: Array<Parking>;
   water: Array<WaterLevel>;
+  webcams: Array<Webcam>;
   visible: Record<LayerName, boolean>;
   /** where to fly to. a new object flies again, even to the same place */
   focus: LonLat | null;
@@ -71,9 +78,36 @@ const clickableLayers = [
   "parking",
   "water-levels",
   "places",
+  "cameras",
+  "webcams",
   "poi-dots",
 ];
 const radarRefresh = 5 * 60_000;
+
+/**
+ * a webcam's latest image with its title. windy's terms want every image to link to its page
+ * there, at its own size or smaller. built as elements, so the title stays text
+ */
+function webcamPopup({ label, image, width, height, url }: WebcamProperties) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noreferrer";
+  link.className = "flex flex-col gap-1.5";
+
+  const img = document.createElement("img");
+  img.src = image;
+  img.alt = label;
+  img.width = width;
+  img.height = height;
+  img.className = "block h-auto w-[min(25rem,70vw)] max-w-full bg-white/5";
+
+  const caption = document.createElement("span");
+  caption.textContent = `${label} · windy.com`;
+
+  link.replaceChildren(img, caption);
+  return link;
+}
 
 export function CityMap({
   vehicles,
@@ -85,6 +119,7 @@ export function CityMap({
   airQuality,
   parking,
   water,
+  webcams,
   visible,
   focus,
   selectedId,
@@ -112,6 +147,7 @@ export function CityMap({
     let stopPulse: (() => void) | undefined;
     let radarTimer: ReturnType<typeof setInterval> | undefined;
     let popup: Popup | undefined;
+    let stopTrackpad: (() => void) | undefined;
 
     async function create() {
       const [
@@ -119,6 +155,7 @@ export function CityMap({
         { default: workerUrl },
         { default: stops },
         { default: places },
+        { default: cameras },
         { default: province },
       ] = await Promise.all([
         import("maplibre-gl"),
@@ -127,6 +164,7 @@ export function CityMap({
         // static, so they load with the map instead of from a feed
         import("../lib/ov-stops.gen.json"),
         import("../lib/places.gen.json"),
+        import("../lib/cameras.gen.json"),
         import("../lib/province.gen.json"),
       ]);
       setWorkerUrl(workerUrl);
@@ -143,6 +181,7 @@ export function CityMap({
         attributionControl: false,
       });
       created = instance;
+      stopTrackpad = panWithTrackpad(instance, container.current);
 
       // the icons are drawn first, the layers that use them come after
       async function setUp() {
@@ -150,6 +189,7 @@ export function CityMap({
         addLayers(instance);
         setPoints(instance, "stops", stopPoints(stops));
         setPoints(instance, "places", placePoints(places));
+        setPoints(instance, "cameras", cameraPoints(cameras));
         const { mask, outline, bounds } = provinceShapes(province);
         openOn.current = bounds;
         void instance.getSource<GeoJSONSource>("province-mask")?.setData(mask);
@@ -187,6 +227,14 @@ export function CityMap({
         if (feature.layer.id === "incidents" && typeof id === "string") {
           onSelect.current(id);
         }
+        const webcam = feature.layer.id === "webcams" && readWebcam(feature.properties);
+        if (webcam) {
+          popup = new MapPopup({ offset: 12, maxWidth: "none" })
+            .setLngLat(event.lngLat)
+            .setDOMContent(webcamPopup(webcam))
+            .addTo(instance);
+          return;
+        }
         // set as text, the labels come from scraped pages
         if (typeof label === "string") {
           popup = new MapPopup({ offset: 12 })
@@ -211,6 +259,7 @@ export function CityMap({
     return () => {
       cancelled = true;
       stopPulse?.();
+      stopTrackpad?.();
       clearInterval(radarTimer);
       created?.remove();
     };
@@ -264,6 +313,12 @@ export function CityMap({
 
   useEffect(() => {
     if (map) {
+      setPoints(map, "webcams", webcamPoints(webcams));
+    }
+  }, [map, webcams]);
+
+  useEffect(() => {
+    if (map) {
       setPoints(map, "heatmap", heatPoints(history));
     }
   }, [map, history]);
@@ -286,6 +341,7 @@ export function CityMap({
         }
       }
     }
+    setBasemapLines(map, !visible.luchtfoto);
   }, [map, visible]);
 
   // the side panels are 20rem wide, the mobile sheet covers the bottom 46%

@@ -28,13 +28,16 @@ import {
   fetchVehicles,
   fetchWarnings,
   fetchWater,
+  fetchWebcams,
   fetchWeather,
 } from "#lib/feeds.functions";
-import type { LayerName } from "#lib/map-layers";
+import { visibleLayersAtom } from "#lib/visible-layers";
+import { layerNames } from "#lib/map-layers";
 import type { Energy, Incident, LonLat, Snapshot } from "#lib/types";
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
 import type { CSSProperties, ReactNode } from "react";
+import { useAtom } from "jotai";
 import { useEffect, useState } from "react";
 
 /** a feed that couldn't load */
@@ -58,21 +61,6 @@ export const Route = createFileRoute("/")({
   },
   component: Dashboard,
 });
-
-const defaultLayers: Record<LayerName, boolean> = {
-  vehicles: true,
-  trains: true,
-  incidents: true,
-  aircraft: true,
-  // parked: ships. ships: true,
-  roads: true,
-  air: true,
-  parking: true,
-  water: true,
-  radar: true,
-  heatmap: false,
-  pois: true,
-};
 
 const systemTabs = ["ov", "weg", "weer", "stad"] as const;
 type SystemTab = (typeof systemTabs)[number];
@@ -108,6 +96,7 @@ function Dashboard() {
   const airQuality = usePoll(fetchAirQuality, 15 * minute, pending([]));
   const parking = usePoll(fetchParking, 2 * minute, pending([]));
   const water = usePoll(fetchWater, 10 * minute, pending([]));
+  const webcams = usePoll(fetchWebcams, 4 * minute, pending([]));
   const energy = usePoll(fetchEnergy, 15 * minute, pending(noEnergy));
 
   // rows that are there on load came in with the page. only later ones animate in
@@ -116,7 +105,7 @@ function Dashboard() {
   );
   const [initialNewsIds] = useState(() => new Set(initial.news.data.map((item) => item.id)));
 
-  const [visible, setVisible] = useState(defaultLayers);
+  const [visible, setVisible] = useAtom(visibleLayersAtom);
   const [focus, setFocus] = useState<LonLat | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [systemTab, setSystemTab] = useState<SystemTab>("ov");
@@ -207,6 +196,17 @@ function Dashboard() {
     <LayerDock
       visible={visible}
       onToggle={(layer) => setVisible((current) => ({ ...current, [layer]: !current[layer] }))}
+      onSolo={(layer) =>
+        setVisible((current) => {
+          // already the only one shown: then everything but it
+          const alone = layerNames.every((name) => current[name] === (name === layer));
+          const next = { ...current };
+          for (const name of layerNames) {
+            next[name] = alone ? name !== layer : name === layer;
+          }
+          return next;
+        })
+      }
       className="pointer-events-auto"
     />
   );
@@ -223,6 +223,7 @@ function Dashboard() {
         airQuality={airQuality.data}
         parking={parking.data}
         water={water.data}
+        webcams={webcams.data}
         visible={visible}
         focus={focus}
         selectedId={selectedId}
@@ -345,8 +346,12 @@ function Credits() {
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
         OpenStreetMap
       </a>{" "}
-      · radar RainViewer · ov OVapi · weg NDW · lucht Luchtmeetnet · water Rijkswaterstaat ·
-      waarschuwingen MeteoAlarm · stroom EnergyZero · fiets VeiligStallen
+      · luchtfoto PDOK · radar RainViewer · ov OVapi · weg NDW · lucht Luchtmeetnet · water
+      Rijkswaterstaat · waarschuwingen MeteoAlarm · stroom EnergyZero · fiets VeiligStallen · camera
+      Gemeente Utrecht · webcams{" "}
+      <a href="https://www.windy.com/webcams" target="_blank" rel="noreferrer">
+        Windy.com
+      </a>
     </p>
   );
 }

@@ -26,6 +26,7 @@ import type {
   Train,
   Vehicle,
   WaterLevel,
+  Webcam,
 } from "#lib/types";
 import { positionAt } from "#lib/vehicle-path";
 import type { Feature, FeatureCollection, LineString, Point, Polygon, Position } from "geojson";
@@ -55,6 +56,8 @@ export const layerNames = [
   "air",
   "parking",
   "water",
+  "cameras",
+  "luchtfoto",
   "radar",
   "heatmap",
   "pois",
@@ -73,6 +76,8 @@ export const layerGroups = {
   air: ["air"],
   parking: ["parking", "parking-labels"],
   water: ["water-levels", "water-level-labels"],
+  cameras: ["cameras", "webcams"],
+  luchtfoto: ["luchtfoto"],
   radar: ["radar"],
   heatmap: ["heatmap"],
   pois: ["stops", "poi-dots", "poi-labels", "places", "place-labels"],
@@ -111,6 +116,13 @@ const placeKinds = {
   ambulance: { icon: "ambulance", color: "#facc15", name: "ambulancepost" },
 } satisfies Record<string, { icon: IconName; color: string; name: string }>;
 
+const cameraKinds = {
+  toezicht: { color: "#f472b6", name: "toezichtcamera" },
+  telling: { color: "#a78bfa", name: "telcamera passanten" },
+} satisfies Record<string, { color: string; name: string }>;
+
+const webcamColor = "#38bdf8";
+
 /** the entries of a record, with its key type kept */
 const entriesOf = <K extends string, V>(record: Record<K, V>) =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- object.entries widens the keys to string
@@ -130,6 +142,8 @@ const markers: Array<[IconName, string]> = [
   ]),
   ["waves", waterColor],
   ...Object.values(placeKinds).map(({ icon, color }): [IconName, string] => [icon, color]),
+  ...Object.values(cameraKinds).map(({ color }): [IconName, string] => ["cctv", color]),
+  ["webcam", webcamColor],
 ];
 
 /** the color in `colors` for the value of `property` of a feature */
@@ -327,6 +341,62 @@ export function placePoints(json: unknown) {
       };
     },
   );
+}
+
+const cameraList = v.array(
+  v.tuple([
+    v.picklist(["toezicht", "telling"]),
+    v.string(),
+    v.picklist([0, 1]),
+    v.number(),
+    v.number(),
+  ]),
+);
+
+/** the city's street cameras from cameras.gen.json, made by `pnpm cameras` */
+export function cameraPoints(json: unknown) {
+  return points(
+    v.parse(cameraList, json),
+    ([, , , lon, lat]) => ({ lon, lat }),
+    ([kind, name, temporary]) => {
+      const { color, name: kindName } = cameraKinds[kind];
+      return {
+        icon: markerImage("cctv", color),
+        label: `${kindName}${temporary ? " (tijdelijk)" : ""} · ${name}`,
+      };
+    },
+  );
+}
+
+/** the live webcams. a click shows the image, see the popup in city-map */
+export const webcamPoints = (webcams: Array<Webcam>) =>
+  points(
+    webcams,
+    (webcam) => webcam,
+    (webcam) => ({
+      icon: markerImage("webcam", webcamColor),
+      label: `webcam ${webcam.title}`,
+      image: webcam.image,
+      width: webcam.width,
+      height: webcam.height,
+      url: webcam.url,
+    }),
+  );
+
+const webcamProperties = v.object({
+  label: v.string(),
+  image: v.string(),
+  width: v.number(),
+  height: v.number(),
+  url: v.string(),
+});
+
+export type WebcamProperties = v.InferOutput<typeof webcamProperties>;
+
+/** the properties of a clicked webcam, `undefined` when they aren't one's */
+export function readWebcam(properties: unknown) {
+  const parsed = v.safeParse(webcamProperties, properties);
+  return parsed.success ? parsed.output : undefined;
 }
 
 /** every ov stop in the region, from ov-stops.gen.json */
@@ -542,7 +612,7 @@ function addProvinceLayers(map: MapLibre) {
     source: "province-outline",
     layout: { "line-join": "round" },
     paint: {
-      "line-color": "#2ef2e0",
+      "line-color": "#c4f542",
       "line-opacity": 0.25,
       "line-width": ["interpolate", ["linear"], ["zoom"], 8, 4, 14, 10],
       "line-blur": ["interpolate", ["linear"], ["zoom"], 8, 3, 14, 8],
@@ -555,7 +625,7 @@ function addProvinceLayers(map: MapLibre) {
     source: "province-outline",
     layout: { "line-join": "round" },
     paint: {
-      "line-color": "#2ef2e0",
+      "line-color": "#c4f542",
       "line-opacity": 0.85,
       "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1, 14, 1.75],
     },
@@ -598,6 +668,46 @@ export async function addImages(map: MapLibre) {
   await addMarkerImages(map, markers);
 }
 
+/**
+ * pdok's aerial photo of the netherlands, this year's, about 8 cm a pixel in the cities. over
+ * the basemap's land, water and buildings, under its roads and names, and a little darker, so
+ * the data on top stays readable. it starts hidden, so no tile loads until it is switched on
+ */
+function addLuchtfoto(map: MapLibre) {
+  map.addSource("luchtfoto", {
+    type: "raster",
+    tiles: [
+      "https://service.pdok.nl/hwh/luchtfotorgb/wmts/v1_0/Actueel_orthoHR/EPSG:3857/{z}/{x}/{y}.jpeg",
+    ],
+    tileSize: 256,
+    maxzoom: 19,
+    // only the netherlands has tiles
+    bounds: [3.2, 50.7, 7.3, 53.6],
+  });
+  map.addLayer(
+    {
+      id: "luchtfoto",
+      type: "raster",
+      source: "luchtfoto",
+      layout: { visibility: "none" },
+      paint: { "raster-brightness-max": 0.7, "raster-saturation": -0.15 },
+    },
+    "aeroway-taxiway",
+  );
+}
+
+/** the basemap's road and airfield lines. the aerial photo shows the real ones */
+const basemapLines = /^(highway_|aeroway-|road_)/;
+
+/** hides the basemap's road lines while the aerial photo shows, the names stay */
+export function setBasemapLines(map: MapLibre, shown: boolean) {
+  for (const layer of map.getStyle().layers) {
+    if (layer.type === "line" && basemapLines.test(layer.id)) {
+      map.setLayoutProperty(layer.id, "visibility", shown ? "visible" : "none");
+    }
+  }
+}
+
 /** adds the sources and layers. they start empty, `setPoints` fills them */
 export function addLayers(map: MapLibre) {
   // darker, cooler water and buildings, so the data stands out
@@ -605,6 +715,7 @@ export function addLayers(map: MapLibre) {
   map.setPaintProperty("water", "fill-color", "#04161c");
   map.setPaintProperty("building", "fill-color", "#0a1a1e");
 
+  addLuchtfoto(map);
   addProvinceLayers(map);
 
   for (const source of [
@@ -620,6 +731,8 @@ export function addLayers(map: MapLibre) {
     "heatmap",
     "stops",
     "places",
+    "cameras",
+    "webcams",
   ]) {
     map.addSource(source, { type: "geojson", data: empty });
   }
@@ -674,6 +787,18 @@ export function addLayers(map: MapLibre) {
     },
     paint: { "text-color": waterColor },
   });
+
+  // all in the city, close together in the centre, so they show from the city's scale
+  map.addLayer({
+    id: "cameras",
+    type: "symbol",
+    source: "cameras",
+    minzoom: 12,
+    layout: markerLayout,
+  });
+
+  // a handful across the province, so at every zoom
+  map.addLayer({ id: "webcams", type: "symbol", source: "webcams", layout: markerLayout });
 
   map.addLayer({ id: "air", type: "symbol", source: "air", layout: markerLayout });
 
@@ -825,7 +950,7 @@ export function addLayers(map: MapLibre) {
     paint: {
       "circle-color": "transparent",
       "circle-radius": 17,
-      "circle-stroke-color": "#2ef2e0",
+      "circle-stroke-color": "#c4f542",
       "circle-stroke-width": 1.5,
     },
   });

@@ -9,3 +9,5 @@ NS_API_KEY=""
 NED_API_KEY=""
 # ships: https://aisstream.io
 AISSTREAM_API_KEY=""
+# webcams: https://api.windy.com/keys
+WINDY_API_KEY=""

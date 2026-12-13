@@ -3,6 +3,7 @@ import {
   Bike,
   Bridge,
   CarFront,
+  Cctv,
   CircleAlert,
   Construction,
   FireExtinguisher,
@@ -18,6 +19,7 @@ import {
   TramFront,
   TriangleAlert,
   Waves,
+  Webcam,
   Wind,
 } from "lucide";
 import type { IconNode } from "lucide";
@@ -32,6 +34,7 @@ export const icons = {
   bike: Bike,
   bridge: Bridge,
   car: CarFront,
+  cctv: Cctv,
   alert: CircleAlert,
   construction: Construction,
   extinguisher: FireExtinguisher,
@@ -47,6 +50,7 @@ export const icons = {
   tram: TramFront,
   warning: TriangleAlert,
   waves: Waves,
+  webcam: Webcam,
   wind: Wind,
 } satisfies Record<string, IconNode>;
 

@@ -10,7 +10,7 @@
   --color-text: #d4fbf6;
   --color-dim: #6a9c98;
   --color-faint: #34524f;
-  --color-glow: #2ef2e0;
+  --color-glow: #c4f542;
   --color-amber: #ffb02e;
   --color-alert: #ff3b5c;
   --color-ok: #7dff7a;
@@ -146,7 +146,7 @@ body::after {
   @starting-style {
     grid-template-rows: 0fr;
     opacity: 0;
-    background-color: #2ef2e026;
+    background-color: #c4f54226;
   }
 
   @media (prefers-reduced-motion: reduce) {

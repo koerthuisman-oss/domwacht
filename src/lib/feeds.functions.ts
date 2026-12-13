@@ -13,6 +13,7 @@ import type {
   Vehicle,
   WaterLevel,
   Weather,
+  Webcam,
   WeatherWarning,
 } from "#lib/types";
 import { createServerFn } from "@tanstack/react-start";
@@ -71,6 +72,10 @@ export const fetchParking = createServerFn().handler((): Promise<Snapshot<Array<
 
 export const fetchWater = createServerFn().handler((): Promise<Snapshot<Array<WaterLevel>>> =>
   feedHub().water(),
+);
+
+export const fetchWebcams = createServerFn().handler((): Promise<Snapshot<Array<Webcam>>> =>
+  feedHub().webcams(),
 );
 
 export const fetchEnergy = createServerFn().handler((): Promise<Snapshot<Energy>> =>

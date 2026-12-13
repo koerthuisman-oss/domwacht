@@ -150,6 +150,20 @@ export interface WaterLevel {
   measuredAt: number;
 }
 
+/** a live webcam from windy. `image` is its latest still, its url runs out after 10 minutes */
+export interface Webcam {
+  id: string;
+  title: string;
+  lon: number;
+  lat: number;
+  image: string;
+  width: number;
+  height: number;
+  /** its page on windy, every image links there */
+  url: string;
+  updatedAt: number;
+}
+
 /** a meteoalarm warning, which carries the knmi codes */
 export interface WeatherWarning {
   id: string;
