@@ -8,15 +8,15 @@
     "#lib/*": "./src/lib/*.ts"
   },
   "scripts": {
-    "build": "wrangler types --check && vp build",
-    "check": "wrangler types --check && vp check",
+    "build": "wrangler types --check --env-file .dev.vars.example && vp build",
+    "check": "wrangler types --check --env-file .dev.vars.example && vp check",
     "dev": "vp dev",
     "fmt": "vp fmt",
     "lint": "vp lint .",
     "preview": "vp preview",
     "deploy": "vp build && wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "gen": "wrangler types",
+    "gen": "wrangler types --env-file .dev.vars.example",
     "gtfs": "node scripts/gtfs.ts",
     "places": "node scripts/places.ts",
     "province": "node scripts/province.ts"

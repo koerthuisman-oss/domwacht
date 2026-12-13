@@ -1,5 +1,7 @@
 # optional keys. a feed without its key stays empty. copy to .dev.vars for local development,
-# and set them in production with `wrangler secret put <name>`
+# and set them in production with `wrangler secret put <name>`.
+# `pnpm gen` types the env from this file, not from .dev.vars, so the types are the same
+# with or without your keys, here and in ci
 
 # ns trains: https://apiportal.ns.nl (virtual train api)
 NS_API_KEY=""
