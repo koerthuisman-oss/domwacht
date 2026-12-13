@@ -28,6 +28,7 @@
     "cn": "^0.5.2",
     "fast-xml-parser": "^5.12.1",
     "gtfs-realtime-bindings": "^3.0.0",
+    "ios-haptics": "^3.3.0",
     "lucide": "^1.90.0",
     "maplibre-gl": "^6.22.0",
     "react": "^19.3.1",

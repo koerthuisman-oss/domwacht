@@ -196,6 +196,9 @@ importers:
       gtfs-realtime-bindings:
         specifier: ^3.0.0
         version: 3.0.0
+      ios-haptics:
+        specifier: ^3.3.0
+        version: 3.3.0
       lucide:
         specifier: ^1.90.0
         version: 1.90.0
@@ -2417,6 +2420,9 @@ packages:
 
   inherits@2.0.4:
     resolution: {integrity: sha512-k/vGaX4/Yla3WzyMCvTQOXYeIHvqOKtnqBduzTHpzpQZzAskKMhZ2K+EnBiSM9zGSoIFeMpXKxa4dYeZIQqewQ==}
+
+  ios-haptics@3.3.0:
+    resolution: {integrity: sha512-iaRiaiLml/l3TvuTzGRPHVEo5gj2xV+CdTLs61cxAa/CCtRumALebwTMgUTloO4Xz/SHsZFSzOYZG2sbQzyQlg==}
 
   is-extglob@2.1.1:
     resolution: {integrity: sha512-SbKbANkN603Vi4jEZv49LeVJMn4yGwsbzZworEoyEiutsN3nJYdbO36zfhGJ6QEDpOZIFkDtnq5JRxmvl3jsoQ==}
@@ -5115,6 +5121,8 @@ snapshots:
       wrappy: 1.0.2
 
   inherits@2.0.4: {}
+
+  ios-haptics@3.3.0: {}
 
   is-extglob@2.1.1: {}
 

@@ -1,6 +1,7 @@
 import type { LayerName } from "#lib/map-layers";
 import { layerNames } from "#lib/map-layers";
 import { cn } from "cn";
+import { hapticTrigger } from "ios-haptics";
 import type { CSSProperties } from "react";
 
 // each toggle doubles as the legend of its layer
@@ -35,6 +36,7 @@ export function LayerDock({ visible, onToggle, className }: LayerDockProps) {
           <button
             key={layer}
             type="button"
+            ref={hapticTrigger}
             aria-pressed={visible[layer]}
             onClick={() => onToggle(layer)}
             className={cn(

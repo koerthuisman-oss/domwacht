@@ -1,6 +1,7 @@
 import { formatTime } from "#lib/format";
 import { roadColors } from "#lib/palette";
 import type { LonLat, RoadEvent, RoadEventKind } from "#lib/types";
+import { hapticTrigger } from "ios-haptics";
 
 // the most disruptive first
 const order: Array<RoadEventKind> = [
@@ -31,6 +32,7 @@ export function RoadList({ events, onSelect }: RoadListProps) {
         <li key={event.id}>
           <button
             type="button"
+            ref={hapticTrigger}
             onClick={() => onSelect(event)}
             className="w-full pressable-row p-2 text-left hover:bg-white/5"
           >

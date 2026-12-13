@@ -33,6 +33,7 @@ import {
 import type { LayerName } from "#lib/map-layers";
 import type { Energy, Incident, LonLat, Snapshot } from "#lib/types";
 import { createFileRoute } from "@tanstack/react-router";
+import { cn } from "cn";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useState } from "react";
 
@@ -120,6 +121,12 @@ function Dashboard() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [systemTab, setSystemTab] = useState<SystemTab>("ov");
   const [sheetTab, setSheetTab] = useState<SheetTab>("p2000");
+  // on a phone, tapping the open tab again folds the sheet away for the whole map
+  const [sheetOpen, setSheetOpen] = useState(true);
+  const pickSheetTab = (tab: SheetTab) => {
+    setSheetOpen(!sheetOpen || tab !== sheetTab);
+    setSheetTab(tab);
+  };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -280,29 +287,45 @@ function Dashboard() {
         </>
       ) : (
         <>
-          <div className="pointer-events-none absolute inset-x-2 bottom-[calc(46dvh+1rem)] flex justify-center">
-            <div className="materialize" style={enter("translateY(8px)", 150)}>
-              {layerDock}
-            </div>
-          </div>
-
-          <section
-            className="absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex h-[46dvh] materialize flex-col overflow-hidden glass"
-            style={enter("translateY(12px)", 80)}
-          >
-            <div className="shrink-0 space-y-2 p-2.5 pb-1.5">
-              <SheetTabs tabs={sheetTabs} active={sheetTab} onChange={setSheetTab} />
-              <div className="flex justify-end">
-                <FeedStatus feed={feeds[sheetTab]} />
+          <div className="pointer-events-none absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
+            <div className="flex justify-center">
+              <div className="materialize" style={enter("translateY(8px)", 150)}>
+                {layerDock}
               </div>
             </div>
-            {/* tabs switch many times a day, so their content swaps without animating */}
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-fade">
-              {sheetTab === "p2000" && <HistoryStrip incidents={history.data} />}
-              {views[sheetTab]}
-            </div>
-            <Credits />
-          </section>
+
+            <section
+              className="pointer-events-auto flex materialize flex-col overflow-hidden glass"
+              style={enter("translateY(12px)", 80)}
+            >
+              <div className="shrink-0 p-2.5 pb-1.5">
+                <SheetTabs
+                  tabs={sheetTabs}
+                  active={sheetTab}
+                  open={sheetOpen}
+                  onChange={pickSheetTab}
+                />
+              </div>
+              {/* folding is a height transition so the sheet can be caught and reversed halfway */}
+              <div
+                inert={!sheetOpen}
+                className={cn(
+                  "flex flex-col transition-[height,opacity] duration-300 ease-out motion-reduce:transition-none",
+                  sheetOpen ? "h-[calc(46dvh-4.5rem)]" : "h-0 opacity-0",
+                )}
+              >
+                <div className="flex shrink-0 justify-end px-2.5 pb-1.5">
+                  <FeedStatus feed={feeds[sheetTab]} />
+                </div>
+                {/* tabs switch many times a day, so their content swaps without animating */}
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-fade">
+                  {sheetTab === "p2000" && <HistoryStrip incidents={history.data} />}
+                  {views[sheetTab]}
+                </div>
+              </div>
+              <Credits />
+            </section>
+          </div>
         </>
       )}
     </div>

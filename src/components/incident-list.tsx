@@ -3,6 +3,7 @@ import type { Link, LinkKind } from "#lib/correlate";
 import { formatAge, formatTime } from "#lib/format";
 import { disciplineColors } from "#lib/palette";
 import type { Incident } from "#lib/types";
+import { hapticTrigger } from "ios-haptics";
 import { cn } from "cn";
 import { useEffect, useRef } from "react";
 
@@ -63,6 +64,7 @@ export function IncidentList({
             <div>
               <button
                 type="button"
+                ref={incident.place ? hapticTrigger : undefined}
                 aria-current={selected}
                 disabled={!incident.place}
                 onClick={() => onSelect(incident)}

@@ -1,5 +1,6 @@
 import { occupancyColor } from "#lib/palette";
 import type { LonLat, Parking } from "#lib/types";
+import { hapticTrigger } from "ios-haptics";
 
 interface CityReadoutProps {
   parking: Array<Parking>;
@@ -47,6 +48,7 @@ function ParkingGroup({ title, places, onSelect }: ParkingGroupProps) {
               <li key={place.id}>
                 <button
                   type="button"
+                  ref={hapticTrigger}
                   onClick={() => onSelect(place)}
                   className="w-full pressable-row px-2 py-1.5 text-left hover:bg-white/5"
                 >
