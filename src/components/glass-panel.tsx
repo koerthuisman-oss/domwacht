@@ -16,7 +16,7 @@ interface GlassPanelProps {
 /** a glass panel floating over the map, with a title and a scrolling body */
 export function GlassPanel({ title, feed, className, toolbar, children }: GlassPanelProps) {
   return (
-    <section className={cn("flex min-h-0 flex-col overflow-hidden glass", className)}>
+    <section className={cn("flex min-h-0 flex-col overflow-clip glass", className)}>
       <header className="flex shrink-0 items-center justify-between gap-3 px-3.5 pt-3 pb-1.5">
         <h2 className="label text-glow">{title}</h2>
         {feed && <FeedStatus feed={feed} />}

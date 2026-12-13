@@ -212,7 +212,7 @@ function Dashboard() {
   );
 
   return (
-    <div className="relative h-dvh overflow-hidden">
+    <div className="relative h-dvh overflow-clip">
       <CityMap
         vehicles={vehicles.data}
         trains={trains.data}
@@ -295,7 +295,7 @@ function Dashboard() {
             </div>
 
             <section
-              className="pointer-events-auto flex materialize flex-col overflow-hidden glass"
+              className="pointer-events-auto flex materialize flex-col overflow-clip glass"
               style={enter("translateY(12px)", 80)}
             >
               <div className="shrink-0 p-2.5 pb-1.5">
@@ -310,7 +310,7 @@ function Dashboard() {
               <div
                 inert={!sheetOpen}
                 className={cn(
-                  "flex flex-col transition-[height,opacity] duration-300 ease-out motion-reduce:transition-none",
+                  "flex flex-col overflow-clip transition-[height,opacity] duration-300 ease-out motion-reduce:transition-none",
                   sheetOpen ? "h-[calc(46dvh-4.5rem)]" : "h-0 opacity-0",
                 )}
               >
