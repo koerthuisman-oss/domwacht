@@ -22,7 +22,7 @@ export function GlassPanel({ title, feed, className, toolbar, children }: GlassP
         {feed && <FeedStatus feed={feed} />}
       </header>
       {toolbar && <div className="shrink-0 px-3.5 pb-2">{toolbar}</div>}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-fade">
+      <div className="min-h-0 flex-1 scroll-fade overflow-y-auto overscroll-contain">
         {children}
       </div>
     </section>

@@ -156,27 +156,79 @@ body::after {
   }
 }
 
-/* content fades where it meets the panel edges, instead of a hard divider */
+/*
+ * content fades where it meets a scroll edge, instead of a hard divider. the fade on an edge
+ * grows in as you scroll away from it, driven by the scroll itself, so at the very top or
+ * bottom nothing is masked. where scroll-driven animations aren't supported, nothing fades
+ */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes fade-start {
+  from {
+    --fade-start: 0px;
+  }
+  to {
+    --fade-start: var(--fade-start-size);
+  }
+}
+
+@keyframes fade-end {
+  from {
+    --fade-end: var(--fade-end-size);
+  }
+  to {
+    --fade-end: 0px;
+  }
+}
+
 @utility scroll-fade {
+  --fade-start-size: 10px;
+  --fade-end-size: 18px;
   mask-image: linear-gradient(
     to bottom,
     transparent,
-    #000 10px,
-    #000 calc(100% - 18px),
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
     transparent
   );
+  animation:
+    fade-start linear both,
+    fade-end linear both;
+  animation-timeline: scroll(self block), scroll(self block);
+  animation-range:
+    0px 24px,
+    calc(100% - 24px) 100%;
 }
 
-/* a sideways row without a scrollbar. its edges fade by --fade-start and --fade-end */
+/* a sideways row without a scrollbar, its edges fading the same way */
 @utility scroll-x {
+  --fade-start-size: 24px;
+  --fade-end-size: 24px;
   scrollbar-width: none;
   mask-image: linear-gradient(
     to right,
     transparent,
-    #000 var(--fade-start, 0px),
-    #000 calc(100% - var(--fade-end, 0px)),
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
     transparent
   );
+  animation:
+    fade-start linear both,
+    fade-end linear both;
+  animation-timeline: scroll(self inline), scroll(self inline);
+  animation-range:
+    0px 24px,
+    calc(100% - 24px) 100%;
 
   &::-webkit-scrollbar {
     display: none;

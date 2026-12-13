@@ -3,7 +3,6 @@ import { layerNames } from "#lib/map-layers";
 import { cn } from "cn";
 import { hapticTrigger } from "ios-haptics";
 import type { CSSProperties } from "react";
-import { useEffect, useRef, useState } from "react";
 
 // each toggle doubles as the legend of its layer
 const layers = {
@@ -32,44 +31,9 @@ interface LayerDockProps {
  * only while there are more switches past it, so a faded edge reads as "more this way"
  */
 export function LayerDock({ visible, onToggle, className }: LayerDockProps) {
-  const row = useRef<HTMLDivElement>(null);
-  const [more, setMore] = useState({ start: false, end: false });
-
-  useEffect(() => {
-    const element = row.current;
-    if (!element) {
-      return undefined;
-    }
-    const measure = () => {
-      const { scrollLeft, scrollWidth, clientWidth } = element;
-      const start = scrollLeft > 1;
-      const end = scrollLeft + clientWidth < scrollWidth - 1;
-      setMore((current) =>
-        current.start === start && current.end === end ? current : { start, end },
-      );
-    };
-    measure();
-    element.addEventListener("scroll", measure, { passive: true });
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => {
-      element.removeEventListener("scroll", measure);
-      observer.disconnect();
-    };
-  }, []);
-
-  const fade: CSSProperties = {
-    "--fade-start": more.start ? "24px" : "0px",
-    "--fade-end": more.end ? "24px" : "0px",
-  };
-
   return (
     <div className={cn("overflow-clip glass", className)}>
-      <div
-        ref={row}
-        className="scroll-x flex gap-1 overflow-x-auto overscroll-x-contain p-1"
-        style={fade}
-      >
+      <div className="scroll-x flex gap-1 overflow-x-auto overscroll-x-contain p-1">
         {layerNames.map((layer) => {
           const dot: CSSProperties = { backgroundColor: layers[layer].color };
           return (
