@@ -1,0 +1,53 @@
+{
+  "name": "domwacht",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#components/*": "./src/components/*.tsx",
+    "#hooks/*": "./src/hooks/*.ts",
+    "#lib/*": "./src/lib/*.ts"
+  },
+  "scripts": {
+    "build": "wrangler types --check && vp build",
+    "check": "wrangler types --check && vp check",
+    "dev": "vp dev",
+    "fmt": "vp fmt",
+    "lint": "vp lint .",
+    "preview": "vp preview",
+    "deploy": "vp build && wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "gen": "wrangler types",
+    "gtfs": "node scripts/gtfs.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-start": "^1.170.1",
+    "cn": "^0.5.2",
+    "fast-xml-parser": "^5.12.1",
+    "gtfs-realtime-bindings": "^3.0.0",
+    "maplibre-gl": "^6.22.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/oxlint-config": "^0.3.0",
+    "@cloudflare/vite-plugin": "^1.72.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/eslint-plugin-router": "^1.163.0",
+    "@tanstack/redact": "^0.3.1",
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint-plugin-better-tailwindcss": "^4.12.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "wrangler": "^4.173.1"
+  },
+  "packageManager": "pnpm@12.18.0"
+}

@@ -1,0 +1,50 @@
+import { center } from "#lib/region";
+import type { Aircraft } from "#lib/types";
+import { fetchOk } from "#lib/upstream.server";
+// oxlint-disable-next-line import/no-namespace
+import * as v from "valibot";
+
+// adsb.lol shares what volunteers' ads-b receivers hear, without a key. the radius is in nautical
+// miles
+const radius = 30;
+
+const adsbResponse = v.object({
+  ac: v.array(
+    v.object({
+      hex: v.string(),
+      flight: v.optional(v.string()),
+      t: v.optional(v.string()),
+      category: v.optional(v.string()),
+      lat: v.optional(v.number()),
+      lon: v.optional(v.number()),
+      alt_baro: v.optional(v.union([v.number(), v.literal("ground")])),
+      gs: v.optional(v.number()),
+      track: v.optional(v.number()),
+    }),
+  ),
+});
+
+/** the aircraft around the city */
+export async function loadAircraft(): Promise<Array<Aircraft>> {
+  const [lon, lat] = center;
+  const response = await fetchOk(`https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`);
+  const { ac } = v.parse(adsbResponse, await response.json());
+
+  return ac.flatMap((plane) =>
+    // category c is for vehicles and obstacles on the ground, like airport cars
+    plane.lat === undefined || plane.lon === undefined || plane.category?.startsWith("C")
+      ? []
+      : [
+          {
+            id: plane.hex,
+            callsign: plane.flight?.replaceAll("@", "").trim() || plane.hex.toUpperCase(),
+            type: plane.t ?? "",
+            lon: plane.lon,
+            lat: plane.lat,
+            altitude: plane.alt_baro === "ground" ? 0 : (plane.alt_baro ?? 0),
+            speed: plane.gs ?? 0,
+            heading: plane.track ?? 0,
+          },
+        ],
+  );
+}

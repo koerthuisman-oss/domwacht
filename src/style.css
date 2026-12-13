@@ -1,0 +1,48 @@
+@import "tailwindcss";
+@import "@fontsource-variable/jetbrains-mono";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@theme {
+  --color-*: initial;
+  --color-void: #020608;
+  --color-panel: #061114cc;
+  --color-line: #0f3a40;
+  --color-text: #b8f3ee;
+  --color-dim: #4f8c88;
+  --color-glow: #2ef2e0;
+  --color-amber: #ffb02e;
+  --color-alert: #ff3b5c;
+  --color-ok: #7dff7a;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+:root {
+  @apply bg-void font-mono text-xs text-text antialiased scheme-dark;
+}
+
+/* faint scanlines over everything, for the crt look */
+body::after {
+  @apply pointer-events-none fixed inset-0 z-50;
+  content: "";
+  background: repeating-linear-gradient(transparent 0 2px, #00000026 2px 3px);
+}
+
+@utility glow {
+  text-shadow: 0 0 8px currentColor;
+}
+
+@utility label {
+  @apply text-[0.625rem] tracking-[0.2em] text-dim uppercase;
+}
+
+.maplibregl-popup-content {
+  @apply rounded-none border border-glow bg-void p-2 font-mono text-xs text-text;
+}
+
+.maplibregl-popup-tip {
+  @apply hidden;
+}
+
+.maplibregl-ctrl-attrib {
+  @apply bg-void/80! text-dim! [&_a]:text-dim!;
+}
