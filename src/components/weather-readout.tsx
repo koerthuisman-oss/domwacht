@@ -1,24 +1,23 @@
-import { Stat } from "#components/transit-stats";
+import { Stat } from "#components/stat";
 import type { Weather } from "#lib/types";
 
 export function WeatherReadout({ weather }: { weather: Weather | null }) {
   if (!weather) {
-    return <p className="p-3 text-dim">no telemetry</p>;
+    return <p className="px-3.5 pb-3.5 text-dim">geen telemetrie</p>;
   }
 
   return (
-    <div className="space-y-3 p-3">
-      <div className="grid grid-cols-3 gap-2">
-        <Stat label="temp" value={`${weather.temperature.toFixed(1)}°`} />
-        <Stat label="wind" value={`${weather.windBeaufort} ${weather.windDirection}`} />
-        <Stat label="rain/h" value={`${weather.rain}mm`} />
+    <div className="space-y-2.5 px-3.5 pb-3.5">
+      <div className="grid grid-cols-3 gap-1.5">
+        <Stat label="temp" value={`${weather.temperature.toFixed(1)}°`} tone="amber" />
+        <Stat label="wind" value={`${weather.windBeaufort}${weather.windDirection}`} />
+        <Stat label="regen/u" value={weather.rain} />
       </div>
-      <p>
-        {weather.description}. feels like {weather.feelsLike.toFixed(1)}°, humidity{" "}
+      <p className="leading-snug">
+        {weather.description}. voelt als {weather.feelsLike.toFixed(1)}°, luchtvochtigheid{" "}
         {weather.humidity}%
       </p>
-      <p className="text-dim">{weather.forecast}</p>
-      <p className="label">station {weather.station}</p>
+      <p className="leading-snug text-pretty text-dim">{weather.forecast}</p>
     </div>
   );
 }

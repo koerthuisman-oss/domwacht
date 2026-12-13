@@ -5,8 +5,12 @@
   "compatibility_date": "2026-12-04",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "routes": [{ "pattern": "domwatch.tijn.dev", "custom_domain": true }],
   "preview_urls": true,
   "observability": { "enabled": true },
+
+  // optional keys, see .dev.vars.example. set with `wrangler secret put <name>`, a feed without
+  // its key stays empty
 
   // holds every feed, see src/lib/feed-hub.server.ts
   "durable_objects": {

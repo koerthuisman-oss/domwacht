@@ -1,3 +1,4 @@
+import { bearing, distance, headingDifference, offset } from "#lib/geo";
 import { inRegion } from "#lib/region";
 import type { LonLat, Vehicle, VehicleKind, VehiclePath } from "#lib/types";
 import { fetchOk } from "#lib/upstream.server";
@@ -6,6 +7,7 @@ import type { transit_realtime as gtfs } from "gtfs-realtime-bindings";
 // oxlint-disable-next-line import/no-namespace
 import * as v from "valibot";
 import routesJson from "./ov-routes.gen.json";
+import shapesJson from "./ov-shapes.gen.json";
 import stopsJson from "./ov-stops.gen.json";
 
 const { FeedMessage } = realtime.transit_realtime;
@@ -21,6 +23,23 @@ const routes = v.parse(
 
 /** stop id to where the stop is, for the stops in the region */
 const stops = v.parse(v.record(v.string(), v.tuple([v.number(), v.number()])), stopsJson);
+
+/** "route id:direction" to the road it takes in the region, as longitude, latitude pairs */
+const shapes = v.parse(
+  v.record(v.string(), v.array(v.tuple([v.number(), v.number()]))),
+  shapesJson,
+);
+
+/** a stop further than this from its route's shape means the shape is of another variant */
+const maxOffShape = 150;
+
+/** the tracks in the region: the shapes of the train routes (gtfs route type 2) */
+const rails = Object.entries(shapes)
+  .filter(([key]) => routes[key.split(":")[0] ?? ""]?.[1] === 2)
+  .map(([, shape]) => shape.map(([lon, lat]) => ({ lon, lat })));
+
+/** a train further than this from every track gets a straight path */
+const maxOffRails = 200;
 
 const kinds = new Map<number, VehicleKind>([
   [0, "tram"],
@@ -44,6 +63,93 @@ interface StopTime {
 function describeRoute(routeId: string | null | undefined) {
   const [line, type, operator] = routes[routeId ?? ""] ?? ["?", 3, "?"];
   return { line, kind: kinds.get(type) ?? "bus", operator };
+}
+
+/**
+ * the points of the route's shape between two places on it, so a vehicle follows the road
+ * instead of cutting across. none when the route has no shape or the places aren't on it
+ */
+function viaShape(
+  routeId: string | null | undefined,
+  direction: number | null | undefined,
+  from: LonLat,
+  to: LonLat,
+) {
+  const shape = shapes[`${routeId ?? ""}:${direction ?? 0}`];
+  if (!shape) {
+    return [];
+  }
+
+  const points = shape.map(([lon, lat]) => ({ lon, lat }));
+  const nearest = (place: LonLat) => {
+    let best = { index: -1, away: Infinity };
+    for (const [index, point] of points.entries()) {
+      const away = distance(place, point);
+      if (away < best.away) {
+        best = { index, away };
+      }
+    }
+    return best;
+  };
+
+  const start = nearest(from);
+  const end = nearest(to);
+  if (start.away > maxOffShape || end.away > maxOffShape || start.index >= end.index) {
+    return [];
+  }
+  return points.slice(start.index + 1, end.index);
+}
+
+/**
+ * where a train at `from` gets to after `meters` in the direction of `heading`: along the
+ * nearest track, or in a straight line when no track is near
+ */
+export function railPath(from: LonLat, heading: number, meters: number) {
+  let best = { rail: rails[0] ?? [], index: -1, away: Infinity };
+  for (const rail of rails) {
+    for (const [index, point] of rail.entries()) {
+      const away = distance(from, point);
+      if (away < best.away) {
+        best = { rail, index, away };
+      }
+    }
+  }
+
+  const { rail, index } = best;
+  if (best.away > maxOffRails) {
+    return { via: [], to: offset(from, heading, meters) };
+  }
+
+  // the way along the track that matches the train's heading
+  const ahead = rail[index + 1];
+  const forward = ahead ? headingDifference(bearing(from, ahead), heading) < 90 : false;
+  const step = forward ? 1 : -1;
+
+  const via: Array<LonLat> = [];
+  let left = meters;
+  let at = from;
+  for (let next = index + step; next >= 0 && next < rail.length; next += step) {
+    const point = rail[next];
+    if (!point) {
+      break;
+    }
+    const leg = distance(at, point);
+    if (leg >= left) {
+      const share = left / leg;
+      return {
+        via,
+        to: {
+          lon: at.lon + (point.lon - at.lon) * share,
+          lat: at.lat + (point.lat - at.lat) * share,
+        },
+      };
+    }
+    via.push(point);
+    left -= leg;
+    at = point;
+  }
+  // the track ends in the region, the train stops there on the map
+  return { via, to: at };
 }
 
 async function readFeed(name: "vehiclePositions" | "tripUpdates") {
@@ -100,6 +206,7 @@ function legAt(
       }
       const path = {
         from: previous.place,
+        via: [],
         to: stop.place,
         departAt: previous.departAt,
         arriveAt: stop.arriveAt,
@@ -110,6 +217,7 @@ function legAt(
     if (now <= stop.departAt) {
       const path = {
         from: stop.place,
+        via: [],
         to: stop.place,
         departAt: stop.arriveAt,
         arriveAt: stop.departAt,
@@ -158,14 +266,18 @@ export async function loadVehicles(): Promise<Array<Vehicle>> {
       return [];
     }
 
-    const path: VehiclePath = fix
-      ? {
-          from: fix.place,
-          to: leg.next.place,
-          departAt: fix.seenAt,
-          arriveAt: leg.next.arriveAt,
-        }
+    const { routeId, directionId } = tripUpdate.trip;
+    // from the gps fix, or from the last stop, to the next stop
+    const { from, to, departAt, arriveAt } = fix
+      ? { from: fix.place, to: leg.next.place, departAt: fix.seenAt, arriveAt: leg.next.arriveAt }
       : leg.path;
+    const path: VehiclePath = {
+      from,
+      via: viaShape(routeId, directionId, from, to),
+      to,
+      departAt,
+      arriveAt,
+    };
     return [
       {
         id: entity.id,
@@ -183,7 +295,7 @@ export async function loadVehicles(): Promise<Array<Vehicle>> {
       vehicles.push({
         id,
         ...describeRoute(routeId),
-        path: { from: place, to: place, departAt: seenAt, arriveAt: seenAt },
+        path: { from: place, via: [], to: place, departAt: seenAt, arriveAt: seenAt },
         delay: null,
         estimated: false,
       });

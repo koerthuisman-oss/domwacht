@@ -1,0 +1,9 @@
+# optional keys. a feed without its key stays empty. copy to .dev.vars for local development,
+# and set them in production with `wrangler secret put <name>`
+
+# ns trains: https://apiportal.ns.nl (virtual train api)
+NS_API_KEY=""
+# sun and wind in the power mix: https://ned.nl
+NED_API_KEY=""
+# ships: https://aisstream.io
+AISSTREAM_API_KEY=""

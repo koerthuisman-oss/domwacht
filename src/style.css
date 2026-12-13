@@ -1,48 +1,210 @@
 @import "tailwindcss";
-@import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource/dm-mono/300.css";
+@import "@fontsource/dm-mono/400.css";
+@import "@fontsource/dm-mono/500.css";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
 @theme {
   --color-*: initial;
-  --color-void: #020608;
-  --color-panel: #061114cc;
-  --color-line: #0f3a40;
-  --color-text: #b8f3ee;
-  --color-dim: #4f8c88;
+  --color-void: #02070a;
+  --color-text: #d4fbf6;
+  --color-dim: #6a9c98;
+  --color-faint: #34524f;
   --color-glow: #2ef2e0;
   --color-amber: #ffb02e;
   --color-alert: #ff3b5c;
   --color-ok: #7dff7a;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --color-lime: #c4f542;
+  --color-rain: #5aa9ff;
+  --color-line: #ffffff12;
+  --color-white: #ffffff;
+
+  --font-mono: "DM Mono", ui-monospace, monospace;
+
+  /* strong curves: the built-in ones are too weak to feel intentional */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  --animate-materialize: materialize 420ms var(--ease-out) both;
+  --animate-ping-once: ping-once 900ms var(--ease-out) both;
+
+  @keyframes materialize {
+    from {
+      opacity: 0;
+      transform: var(--enter, none);
+    }
+  }
+
+  @keyframes ping-once {
+    from {
+      opacity: 0.8;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(3.5);
+    }
+  }
 }
 
 :root {
-  @apply bg-void font-mono text-xs text-text antialiased scheme-dark;
+  @apply bg-void scheme-dark;
 }
 
-/* faint scanlines over everything, for the crt look */
+/* on the body, not the root: a root font size would shrink every rem with it */
+body {
+  @apply font-mono text-xs text-text antialiased;
+  /* dm mono stops at 500. no faked bold or italic */
+  font-synthesis: none;
+}
+
+/* faint scanlines over everything, for the crt look. static, so it costs nothing per frame */
 body::after {
   @apply pointer-events-none fixed inset-0 z-50;
   content: "";
-  background: repeating-linear-gradient(transparent 0 2px, #00000026 2px 3px);
+  /* background: repeating-linear-gradient(transparent 0 2px, #00000021 2px 3px); */
+}
+
+/* a dark glass layer over the map. the brighter top edge is light catching the material */
+@utility glass {
+  background: #04121599;
+  backdrop-filter: blur(18px) saturate(160%);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: #041215;
+    backdrop-filter: none;
+  }
+
+  @media (prefers-contrast: more) {
+    background: #010405;
+    border-color: var(--color-dim);
+  }
+}
+
+/* small uppercase text wants positive tracking to stay legible */
+@utility label {
+  @apply text-[0.625rem] tracking-[0.18em] text-dim uppercase;
 }
 
 @utility glow {
-  text-shadow: 0 0 8px currentColor;
+  text-shadow: 0 0 10px currentColor;
 }
 
-@utility label {
-  @apply text-[0.625rem] tracking-[0.2em] text-dim uppercase;
+/* responds on press, before the click lands */
+@utility pressable {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    color 150ms ease;
+
+  &:active {
+    transform: scale(0.97);
+  }
 }
 
+/* a full-width row moves less on press, or it reads as a lurch */
+@utility pressable-row {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    opacity 300ms ease;
+
+  &:active {
+    transform: scale(0.985);
+  }
+}
+
+/* panels enter once, from the edge they live on. set --enter and --delay per panel */
+@utility materialize {
+  animation: var(--animate-materialize);
+  animation-delay: var(--delay, 0ms);
+
+  @media (prefers-reduced-motion: reduce) {
+    --enter: none;
+    animation-delay: 0ms;
+  }
+}
+
+/*
+ * a row that arrives while you watch grows into the list and glows for a moment, instead of
+ * shoving the rows under it down in one frame. a transition, so a quick second arrival retargets
+ * it from where it is
+ */
+@utility arriving {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 320ms var(--ease-out),
+    opacity 240ms var(--ease-out),
+    background-color 1800ms ease;
+
+  & > * {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @starting-style {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    background-color: #2ef2e026;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition:
+      opacity 200ms ease,
+      background-color 1800ms ease;
+  }
+}
+
+/* content fades where it meets the panel edges, instead of a hard divider */
+@utility scroll-fade {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 10px,
+    #000 calc(100% - 18px),
+    transparent
+  );
+}
+
+/* map popups scale in from the point they belong to */
 .maplibregl-popup-content {
-  @apply rounded-none border border-glow bg-void p-2 font-mono text-xs text-text;
+  @apply border border-line bg-void/90 px-3 py-2 font-mono text-xs text-text backdrop-blur-md;
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: opacity 160ms ease;
+
+    @starting-style {
+      transform: none;
+    }
+  }
+}
+
+.maplibregl-popup-anchor-bottom .maplibregl-popup-content {
+  transform-origin: bottom center;
+}
+.maplibregl-popup-anchor-top .maplibregl-popup-content {
+  transform-origin: top center;
+}
+.maplibregl-popup-anchor-left .maplibregl-popup-content {
+  transform-origin: center left;
+}
+.maplibregl-popup-anchor-right .maplibregl-popup-content {
+  transform-origin: center right;
 }
 
 .maplibregl-popup-tip {
   @apply hidden;
 }
 
-.maplibregl-ctrl-attrib {
-  @apply bg-void/80! text-dim! [&_a]:text-dim!;
+.maplibregl-popup-close-button {
+  @apply hidden;
 }

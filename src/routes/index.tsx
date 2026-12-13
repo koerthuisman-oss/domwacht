@@ -1,24 +1,40 @@
 import { CityMap } from "#components/city-map";
-import type { MapFocus } from "#components/city-map";
+import { CityReadout } from "#components/city-readout";
+import { EnvironmentReadout } from "#components/environment-readout";
+import { FeedStatus } from "#components/feed-status";
+import { GlassPanel } from "#components/glass-panel";
+import { HistoryStrip } from "#components/history-strip";
 import { IncidentList } from "#components/incident-list";
-import { LayerToggles } from "#components/layer-toggles";
+import { LayerDock } from "#components/layer-dock";
 import { NewsList } from "#components/news-list";
-import { Panel } from "#components/panel";
+import { RoadList } from "#components/road-list";
+import { SheetTabs } from "#components/sheet-tabs";
 import { Counter, TopBar } from "#components/top-bar";
 import { TransitStats } from "#components/transit-stats";
-import { WeatherReadout } from "#components/weather-readout";
-import { usePoll } from "#hooks/use-poll";
+import { useMediaQuery } from "#hooks/use-media-query";
+import { useNow } from "#hooks/use-now";
+import { pending, usePoll } from "#hooks/use-poll";
+import { linksFor } from "#lib/correlate";
 import {
   fetchAircraft,
+  fetchAirQuality,
+  fetchEnergy,
+  fetchHistory,
   fetchIncidents,
   fetchNews,
+  fetchParking,
+  fetchRoads,
+  fetchTrains,
   fetchVehicles,
+  fetchWarnings,
+  fetchWater,
   fetchWeather,
 } from "#lib/feeds.functions";
 import type { LayerName } from "#lib/map-layers";
-import type { Incident, Snapshot } from "#lib/types";
+import type { Energy, Incident, LonLat, Snapshot } from "#lib/types";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState } from "react";
 
 /** a feed that couldn't load */
 const offline = <T,>(data: T): Snapshot<T> => ({ data, updatedAt: 0, failing: true });
@@ -27,7 +43,8 @@ export const Route = createFileRoute("/")({
   // the page is all clocks and ages, which would differ between the worker and the browser.
   // only the first data loads on the server
   ssr: "data-only",
-  // a feed that is down starts empty, its panel shows the lost link once it polls
+  // the feeds you see first load with the page. the rest arrive right after, so a slow one
+  // (27 car parks to ask) doesn't hold up the page. a feed that is down starts empty
   loader: async () => {
     const [vehicles, incidents, news, aircraft, weather] = await Promise.all([
       fetchVehicles().catch(() => offline([])),
@@ -41,74 +58,270 @@ export const Route = createFileRoute("/")({
   component: Dashboard,
 });
 
-const allLayers: Record<LayerName, boolean> = {
+const defaultLayers: Record<LayerName, boolean> = {
   vehicles: true,
+  trains: true,
   incidents: true,
   aircraft: true,
+  // parked: ships. ships: true,
+  roads: true,
+  air: true,
+  parking: true,
+  water: true,
   radar: true,
+  heatmap: false,
+  pois: true,
 };
+
+const systemTabs = ["ov", "weg", "weer", "stad"] as const;
+type SystemTab = (typeof systemTabs)[number];
+
+const sheetTabs = ["p2000", "ov", "weg", "weer", "stad", "nieuws"] as const;
+type SheetTab = (typeof sheetTabs)[number];
+
+const noEnergy: Energy = { prices: [], renewables: null };
+
+/** where a panel enters from and when, see `materialize` in style.css */
+const enter = (from: string, delay: number): CSSProperties => ({
+  "--enter": from,
+  "--delay": `${delay}ms`,
+});
+
+const minute = 60_000;
 
 function Dashboard() {
   const initial = Route.useLoaderData();
+  const isDesktop = useMediaQuery("(min-width: 64rem)");
+  const now = useNow();
 
   const vehicles = usePoll(fetchVehicles, 15_000, initial.vehicles);
   const incidents = usePoll(fetchIncidents, 20_000, initial.incidents);
-  const news = usePoll(fetchNews, 60_000, initial.news);
+  const news = usePoll(fetchNews, minute, initial.news);
   const aircraft = usePoll(fetchAircraft, 10_000, initial.aircraft);
-  const weather = usePoll(fetchWeather, 5 * 60_000, initial.weather);
+  const weather = usePoll(fetchWeather, 5 * minute, initial.weather);
+  const trains = usePoll(fetchTrains, 20_000, pending([]));
+  // parked: ships. const ships = usePoll(fetchShips, 30_000, pending([]));
+  const history = usePoll(fetchHistory, 5 * minute, pending([]));
+  const warnings = usePoll(fetchWarnings, 10 * minute, pending([]));
+  const roads = usePoll(fetchRoads, 2 * minute, pending([]));
+  const airQuality = usePoll(fetchAirQuality, 15 * minute, pending([]));
+  const parking = usePoll(fetchParking, 2 * minute, pending([]));
+  const water = usePoll(fetchWater, 10 * minute, pending([]));
+  const energy = usePoll(fetchEnergy, 15 * minute, pending(noEnergy));
 
-  const [visible, setVisible] = useState(allLayers);
-  const [focus, setFocus] = useState<MapFocus | null>(null);
+  // rows that are there on load came in with the page. only later ones animate in
+  const [initialIncidentIds] = useState(
+    () => new Set(initial.incidents.data.map((incident) => incident.id)),
+  );
+  const [initialNewsIds] = useState(() => new Set(initial.news.data.map((item) => item.id)));
 
-  function focusIncident({ place }: Incident) {
-    if (place) {
-      setFocus({ lon: place.lon, lat: place.lat, key: Date.now() });
+  const [visible, setVisible] = useState(defaultLayers);
+  const [focus, setFocus] = useState<LonLat | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [systemTab, setSystemTab] = useState<SystemTab>("ov");
+  const [sheetTab, setSheetTab] = useState<SheetTab>("p2000");
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelectedId(null);
+      }
+    };
+    addEventListener("keydown", onKeyDown);
+    return () => removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const context = {
+    vehicles: vehicles.data,
+    roads: roads.data,
+    aircraft: aircraft.data,
+    news: news.data,
+    now,
+  };
+  const links = new Map(
+    incidents.data.map((incident) => [incident.id, linksFor(incident, context)]),
+  );
+  const linkCount = [...links.values()].reduce((sum, list) => sum + list.length, 0);
+  const estimated = vehicles.data.filter((vehicle) => vehicle.estimated).length;
+
+  function pickFromList(incident: Incident) {
+    setSelectedId(incident.id);
+    if (incident.place) {
+      setFocus({ lon: incident.place.lon, lat: incident.place.lat });
     }
   }
 
+  // picked on the map: the list shows it, on a phone by switching to its tab
+  function pickOnMap(id: string | null) {
+    setSelectedId(id);
+    if (id) {
+      setSheetTab("p2000");
+    }
+  }
+
+  const flyTo = (place: LonLat) => setFocus({ lon: place.lon, lat: place.lat });
+
+  const views = {
+    p2000: (
+      <IncidentList
+        incidents={incidents.data}
+        initialIds={initialIncidentIds}
+        selectedId={selectedId}
+        onSelect={pickFromList}
+        links={links}
+      />
+    ),
+    ov: <TransitStats vehicles={vehicles.data} trains={trains.data} />,
+    weg: <RoadList events={roads.data} onSelect={flyTo} />,
+    weer: (
+      <EnvironmentReadout
+        weather={weather.data}
+        warnings={warnings.data}
+        airQuality={airQuality.data}
+        water={water.data}
+        energy={energy.data}
+      />
+    ),
+    stad: <CityReadout parking={parking.data} onSelect={flyTo} />,
+    nieuws: <NewsList items={news.data} initialIds={initialNewsIds} />,
+  } satisfies Record<SheetTab, ReactNode>;
+
+  // the feed whose status a tab shows
+  const feeds = {
+    p2000: incidents,
+    ov: vehicles,
+    weg: roads,
+    weer: weather,
+    stad: parking,
+    nieuws: news,
+  } satisfies Record<SheetTab, Snapshot<unknown>>;
+
+  const layerDock = (
+    <LayerDock
+      visible={visible}
+      onToggle={(layer) => setVisible((current) => ({ ...current, [layer]: !current[layer] }))}
+      className="pointer-events-auto max-w-136"
+    />
+  );
+
   return (
-    <div className="flex h-dvh flex-col">
-      <TopBar>
-        <Counter label="vehicles" value={vehicles.data.length} />
-        <Counter label="p2000 / 60" value={incidents.data.length} />
-        <Counter label="aircraft" value={aircraft.data.length} />
-        <LayerToggles
-          visible={visible}
-          onToggle={(layer) => setVisible((current) => ({ ...current, [layer]: !current[layer] }))}
-        />
+    <div className="relative h-dvh overflow-hidden">
+      <CityMap
+        vehicles={vehicles.data}
+        trains={trains.data}
+        incidents={incidents.data}
+        history={history.data}
+        aircraft={aircraft.data}
+        roads={roads.data}
+        airQuality={airQuality.data}
+        parking={parking.data}
+        water={water.data}
+        visible={visible}
+        focus={focus}
+        selectedId={selectedId}
+        onSelectIncident={pickOnMap}
+        layout={isDesktop ? "desktop" : "mobile"}
+        className="absolute inset-0"
+      />
+
+      <TopBar
+        className="absolute inset-x-2 top-2 materialize lg:inset-x-3 lg:top-3"
+        // the lead: first, and from the edge it lives on
+        style={enter("translateY(-8px)", 0)}
+      >
+        <div className="hidden items-center gap-x-6 lg:flex">
+          <Counter label="ov onderweg" value={vehicles.data.length} />
+          <Counter label="zonder gps" value={estimated} />
+          <Counter label="p2000" value={incidents.data.length} />
+          <Counter label="verbanden" value={linkCount} />
+          <Counter label="vliegtuigen" value={aircraft.data.length} />
+          <Counter label="op de weg" value={roads.data.length} />
+        </div>
       </TopBar>
 
-      <main className="grid min-h-0 flex-1 grid-rows-[60dvh_auto] gap-2 overflow-y-auto p-2 lg:grid-cols-[22rem_1fr_22rem] lg:grid-rows-1 lg:overflow-hidden">
-        <Panel
-          title="p2000 // alarmering"
-          feed={incidents}
-          className="order-2 h-[50dvh] lg:order-1 lg:h-auto"
-        >
-          <IncidentList incidents={incidents.data} onSelect={focusIncident} />
-        </Panel>
+      {isDesktop ? (
+        <>
+          <aside
+            className="absolute top-21 bottom-3 left-3 flex w-80 materialize flex-col gap-3"
+            style={enter("translateX(-10px)", 60)}
+          >
+            <GlassPanel title="p2000 // alarmering" feed={incidents} className="flex-1">
+              {views.p2000}
+            </GlassPanel>
+            <GlassPanel title="historie // 7 dagen" feed={history} className="shrink-0">
+              <HistoryStrip incidents={history.data} />
+            </GlassPanel>
+          </aside>
 
-        <div className="order-1 min-h-0 border border-line lg:order-2">
-          <CityMap
-            vehicles={vehicles.data}
-            incidents={incidents.data}
-            aircraft={aircraft.data}
-            visible={visible}
-            focus={focus}
-          />
-        </div>
+          <aside
+            className="absolute top-21 right-3 bottom-3 flex w-80 materialize flex-col gap-3"
+            style={enter("translateX(10px)", 100)}
+          >
+            <GlassPanel
+              title="systemen"
+              feed={feeds[systemTab]}
+              className="flex-3"
+              toolbar={<SheetTabs tabs={systemTabs} active={systemTab} onChange={setSystemTab} />}
+            >
+              {/* tabs switch many times a day, so their content swaps without animating */}
+              {views[systemTab]}
+            </GlassPanel>
+            <GlassPanel title="inbox // lokaal nieuws" feed={news} className="flex-2">
+              {views.nieuws}
+            </GlassPanel>
+          </aside>
 
-        <div className="order-3 flex min-h-0 flex-col gap-2">
-          <Panel title="ov // telemetrie" feed={vehicles}>
-            <TransitStats vehicles={vehicles.data} />
-          </Panel>
-          <Panel title="weer // de bilt" feed={weather}>
-            <WeatherReadout weather={weather.data} />
-          </Panel>
-          <Panel title="inbox // nieuws" feed={news} className="h-[50dvh] lg:h-auto lg:flex-1">
-            <NewsList items={news.data} />
-          </Panel>
-        </div>
-      </main>
+          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-1.5">
+            <div className="materialize" style={enter("translateY(8px)", 150)}>
+              {layerDock}
+            </div>
+            <Credits />
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="pointer-events-none absolute inset-x-2 bottom-[calc(46dvh+1rem)] flex justify-center">
+            <div className="materialize" style={enter("translateY(8px)", 150)}>
+              {layerDock}
+            </div>
+          </div>
+
+          <section
+            className="absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex h-[46dvh] materialize flex-col overflow-hidden glass"
+            style={enter("translateY(12px)", 80)}
+          >
+            <div className="shrink-0 space-y-2 p-2.5 pb-1.5">
+              <SheetTabs tabs={sheetTabs} active={sheetTab} onChange={setSheetTab} />
+              <div className="flex justify-end">
+                <FeedStatus feed={feeds[sheetTab]} />
+              </div>
+            </div>
+            {/* tabs switch many times a day, so their content swaps without animating */}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-fade">
+              {sheetTab === "p2000" && <HistoryStrip incidents={history.data} />}
+              {views[sheetTab]}
+            </div>
+            <Credits />
+          </section>
+        </>
+      )}
     </div>
+  );
+}
+
+function Credits() {
+  return (
+    <p className="pointer-events-auto px-2 pb-1 text-center text-[0.5625rem] text-faint">
+      kaart{" "}
+      <a href="https://openfreemap.org" target="_blank" rel="noreferrer">
+        OpenFreeMap
+      </a>{" "}
+      © OpenMapTiles ©{" "}
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+        OpenStreetMap
+      </a>{" "}
+      · radar RainViewer · ov OVapi · weg NDW · lucht Luchtmeetnet · water Rijkswaterstaat ·
+      waarschuwingen MeteoAlarm · stroom EnergyZero · fiets VeiligStallen
+    </p>
   );
 }

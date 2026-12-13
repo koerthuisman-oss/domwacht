@@ -1,45 +1,109 @@
 import { useNow } from "#hooks/use-now";
 import {
+  addImages,
   addLayers,
   aircraftPoints,
+  airPoints,
+  animate,
   animatePulse,
-  animateVehicles,
   basemapUrl,
+  heatPoints,
   incidentPoints,
   layerGroups,
   layerNames,
+  parkingPoints,
+  placePoints,
+  provinceShapes,
+  roadPoints,
+  selectIncident,
   setPoints,
   showLatestRadar,
+  stopPoints,
+  trainPoints,
+  vehiclePoints,
+  waterPoints,
 } from "#lib/map-layers";
 import type { LayerName } from "#lib/map-layers";
 import { center } from "#lib/region";
-import type { Aircraft, Incident, Vehicle } from "#lib/types";
-import type { Map as MapLibre } from "maplibre-gl";
+import type {
+  Aircraft,
+  AirQuality,
+  Incident,
+  LonLat,
+  Parking,
+  PastIncident,
+  RoadEvent,
+  Train,
+  Vehicle,
+  WaterLevel,
+} from "#lib/types";
+import { cn } from "cn";
+import type { GeoJSONSource, Map as MapLibre, Popup } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-
-export interface MapFocus {
-  lon: number;
-  lat: number;
-  /** changes on every click, so clicking the same incident twice flies there again */
-  key: number;
-}
 
 interface CityMapProps {
   vehicles: Array<Vehicle>;
+  trains: Array<Train>;
   incidents: Array<Incident>;
+  history: Array<PastIncident>;
   aircraft: Array<Aircraft>;
+  roads: Array<RoadEvent>;
+  airQuality: Array<AirQuality>;
+  parking: Array<Parking>;
+  water: Array<WaterLevel>;
   visible: Record<LayerName, boolean>;
-  focus: MapFocus | null;
+  /** where to fly to. a new object flies again, even to the same place */
+  focus: LonLat | null;
+  selectedId: string | null;
+  onSelectIncident: (id: string | null) => void;
+  /** which panels cover the map, so its center is the middle of what you can see */
+  layout: "desktop" | "mobile";
+  className?: string;
 }
 
-const clickableLayers = ["vehicles", "incidents", "aircraft"];
+const clickableLayers = [
+  "vehicles",
+  "trains",
+  "incidents",
+  "aircraft",
+  "roads",
+  "air",
+  "parking",
+  "water-levels",
+  "places",
+  "poi-dots",
+];
 const radarRefresh = 5 * 60_000;
 
-export function CityMap({ vehicles, incidents, aircraft, visible, focus }: CityMapProps) {
+export function CityMap({
+  vehicles,
+  trains,
+  incidents,
+  history,
+  aircraft,
+  roads,
+  airQuality,
+  parking,
+  water,
+  visible,
+  focus,
+  selectedId,
+  onSelectIncident,
+  layout,
+  className,
+}: CityMapProps) {
   const container = useRef<HTMLDivElement>(null);
+  const readout = useRef<HTMLDivElement>(null);
+  const onSelect = useRef(onSelectIncident);
+  /** the province's bounds, to open on. `null` once the map has opened on them */
+  const openOn = useRef<[number, number, number, number] | null>(null);
   const [map, setMap] = useState<MapLibre>();
-  const [pointer, setPointer] = useState<{ lon: number; lat: number }>();
   const now = useNow();
+
+  // the map's handlers are bound once, so they call the latest callback through a ref
+  useEffect(() => {
+    onSelect.current = onSelectIncident;
+  }, [onSelectIncident]);
 
   // maplibre is large and needs a browser, so it loads after the page does
   useEffect(() => {
@@ -47,12 +111,23 @@ export function CityMap({ vehicles, incidents, aircraft, visible, focus }: CityM
     let cancelled = false;
     let stopPulse: (() => void) | undefined;
     let radarTimer: ReturnType<typeof setInterval> | undefined;
+    let popup: Popup | undefined;
 
     async function create() {
-      const [{ Map, Popup, setWorkerUrl }, { default: workerUrl }] = await Promise.all([
+      const [
+        { Map, Popup: MapPopup, setWorkerUrl },
+        { default: workerUrl },
+        { default: stops },
+        { default: places },
+        { default: province },
+      ] = await Promise.all([
         import("maplibre-gl"),
         // maplibre finds its worker by a path vite can't follow, so vite bundles it here
         import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url"),
+        // static, so they load with the map instead of from a feed
+        import("../lib/ov-stops.gen.json"),
+        import("../lib/places.gen.json"),
+        import("../lib/province.gen.json"),
       ]);
       setWorkerUrl(workerUrl);
       if (cancelled || !container.current) {
@@ -64,28 +139,64 @@ export function CityMap({ vehicles, incidents, aircraft, visible, focus }: CityM
         style: basemapUrl,
         center,
         zoom: 11.5,
-        attributionControl: { compact: true },
+        // the credits are in the page, the panels would cover the control
+        attributionControl: false,
       });
       created = instance;
 
-      instance.on("load", () => {
+      // the icons are drawn first, the layers that use them come after
+      async function setUp() {
+        await addImages(instance);
         addLayers(instance);
+        setPoints(instance, "stops", stopPoints(stops));
+        setPoints(instance, "places", placePoints(places));
+        const { mask, outline, bounds } = provinceShapes(province);
+        openOn.current = bounds;
+        void instance.getSource<GeoJSONSource>("province-mask")?.setData(mask);
+        void instance.getSource<GeoJSONSource>("province-outline")?.setData(outline);
         stopPulse = animatePulse(instance);
         void showLatestRadar(instance);
         radarTimer = setInterval(() => void showLatestRadar(instance), radarRefresh);
         setMap(instance);
+      }
+      instance.on("load", () => void setUp());
+
+      // written straight to the element: a re-render per mouse move would cost frames
+      instance.on("mousemove", ({ lngLat }) => {
+        if (readout.current) {
+          readout.current.textContent = `${lngLat.lat.toFixed(5)}N ${lngLat.lng.toFixed(5)}E`;
+        }
       });
 
-      instance.on("mousemove", ({ lngLat }) => setPointer({ lon: lngLat.lng, lat: lngLat.lat }));
+      instance.on("click", (event) => {
+        const [feature] = instance.queryRenderedFeatures(event.point, { layers: clickableLayers });
+        popup?.remove();
+        popup = undefined;
+
+        if (!feature) {
+          onSelect.current(null);
+          return;
+        }
+
+        // the map's own points of interest have a name and a class instead of a label
+        const { name, class: kind } = feature.properties;
+        const label: unknown =
+          feature.properties["label"] ??
+          (typeof name === "string" ? [name, kind].filter(Boolean).join(" · ") : undefined);
+        const id: unknown = feature.properties["id"];
+        if (feature.layer.id === "incidents" && typeof id === "string") {
+          onSelect.current(id);
+        }
+        // set as text, the labels come from scraped pages
+        if (typeof label === "string") {
+          popup = new MapPopup({ offset: 12 })
+            .setLngLat(event.lngLat)
+            .setText(label)
+            .addTo(instance);
+        }
+      });
 
       for (const layer of clickableLayers) {
-        instance.on("click", layer, ({ features, lngLat }) => {
-          const label: unknown = features?.[0]?.properties["label"];
-          // set as text, the labels come from scraped pages
-          if (typeof label === "string") {
-            new Popup().setLngLat(lngLat).setText(label).addTo(instance);
-          }
-        });
         instance.on("mouseenter", layer, () => {
           instance.getCanvas().style.cursor = "pointer";
         });
@@ -105,7 +216,12 @@ export function CityMap({ vehicles, incidents, aircraft, visible, focus }: CityM
     };
   }, []);
 
-  useEffect(() => (map ? animateVehicles(map, vehicles) : undefined), [map, vehicles]);
+  // buses, trams and trains move along their paths between polls
+  useEffect(
+    () => (map ? animate(map, "vehicles", vehicles, vehiclePoints) : undefined),
+    [map, vehicles],
+  );
+  useEffect(() => (map ? animate(map, "trains", trains, trainPoints) : undefined), [map, trains]);
 
   // the age of an incident changes every second, but redrawing every minute is enough
   const minute = Math.floor(now / 60_000);
@@ -121,6 +237,43 @@ export function CityMap({ vehicles, incidents, aircraft, visible, focus }: CityM
     }
   }, [map, aircraft]);
 
+  // the slower feeds: each redraws only when its data changes
+  useEffect(() => {
+    if (map) {
+      setPoints(map, "roads", roadPoints(roads));
+    }
+  }, [map, roads]);
+
+  useEffect(() => {
+    if (map) {
+      setPoints(map, "air", airPoints(airQuality));
+    }
+  }, [map, airQuality]);
+
+  useEffect(() => {
+    if (map) {
+      setPoints(map, "parking", parkingPoints(parking));
+    }
+  }, [map, parking]);
+
+  useEffect(() => {
+    if (map) {
+      setPoints(map, "water-levels", waterPoints(water));
+    }
+  }, [map, water]);
+
+  useEffect(() => {
+    if (map) {
+      setPoints(map, "heatmap", heatPoints(history));
+    }
+  }, [map, history]);
+
+  useEffect(() => {
+    if (map) {
+      selectIncident(map, selectedId);
+    }
+  }, [map, selectedId]);
+
   useEffect(() => {
     if (!map) {
       return;
@@ -135,6 +288,26 @@ export function CityMap({ vehicles, incidents, aircraft, visible, focus }: CityM
     }
   }, [map, visible]);
 
+  // the side panels are 20rem wide, the mobile sheet covers the bottom 46%
+  useEffect(() => {
+    if (!map || !container.current) {
+      return;
+    }
+    const sheet = Math.round(container.current.clientHeight * 0.46) + 16;
+    map.setPadding(
+      layout === "desktop"
+        ? { top: 80, bottom: 64, left: 344, right: 344 }
+        : { top: 72, bottom: sheet, left: 0, right: 0 },
+    );
+
+    // the first view is the whole province, between the panels, before the map fades in
+    if (openOn.current) {
+      map.fitBounds(openOn.current, { padding: 16, duration: 0 });
+      openOn.current = null;
+    }
+  }, [map, layout]);
+
+  // maplibre's fly is interruptible: a new one, or a drag, takes over from where it is
   useEffect(() => {
     if (map && focus) {
       map.flyTo({ center: [focus.lon, focus.lat], zoom: 14 });
@@ -142,22 +315,19 @@ export function CityMap({ vehicles, incidents, aircraft, visible, focus }: CityM
   }, [map, focus]);
 
   return (
-    <div className="relative size-full">
-      <div ref={container} className="size-full" />
+    <div className={cn("bg-void", className)}>
+      {/* fades in once the tiles are there, instead of popping in */}
+      <div
+        ref={container}
+        data-ready={map ? "" : undefined}
+        className="size-full opacity-0 transition-opacity duration-700 ease-out data-ready:opacity-100"
+      />
 
-      {/* hud: corner brackets, a crosshair and the coordinates under the pointer */}
-      <div className="pointer-events-none absolute inset-3">
-        <div className="absolute top-0 left-0 size-4 border-t border-l border-glow" />
-        <div className="absolute top-0 right-0 size-4 border-t border-r border-glow" />
-        <div className="absolute bottom-0 left-0 size-4 border-b border-l border-glow" />
-        <div className="absolute right-0 bottom-0 size-4 border-r border-b border-glow" />
-      </div>
-      <div className="pointer-events-none absolute top-1/2 left-1/2 size-6 -translate-1/2 opacity-30">
-        <div className="absolute top-1/2 h-px w-full bg-glow" />
-        <div className="absolute left-1/2 h-full w-px bg-glow" />
-      </div>
-      <div className="pointer-events-none absolute bottom-5 left-5 label">
-        {pointer ? `${pointer.lat.toFixed(5)}N ${pointer.lon.toFixed(5)}E` : "awaiting fix"}
+      <div
+        ref={readout}
+        className="pointer-events-none absolute top-20 left-1/2 hidden -translate-x-1/2 label tabular-nums pointer-fine:block"
+      >
+        awaiting fix
       </div>
     </div>
   );

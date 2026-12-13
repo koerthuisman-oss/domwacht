@@ -14,6 +14,7 @@ const adsbResponse = v.object({
       hex: v.string(),
       flight: v.optional(v.string()),
       t: v.optional(v.string()),
+      r: v.optional(v.string()),
       category: v.optional(v.string()),
       lat: v.optional(v.number()),
       lon: v.optional(v.number()),
@@ -24,7 +25,10 @@ const adsbResponse = v.object({
   ),
 });
 
-/** the aircraft around the city */
+const callsignOf = (plane: { flight?: string | undefined; hex: string }) =>
+  plane.flight?.replaceAll("@", "").trim() || plane.hex.toUpperCase();
+
+/** the aircraft around the city. a trauma helicopter is one whose callsign starts with LIFE */
 export async function loadAircraft(): Promise<Array<Aircraft>> {
   const [lon, lat] = center;
   const response = await fetchOk(`https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`);
@@ -37,8 +41,11 @@ export async function loadAircraft(): Promise<Array<Aircraft>> {
       : [
           {
             id: plane.hex,
-            callsign: plane.flight?.replaceAll("@", "").trim() || plane.hex.toUpperCase(),
+            callsign: callsignOf(plane),
             type: plane.t ?? "",
+            registration: plane.r ?? "",
+            helicopter: plane.category === "A7",
+            trauma: /^LIFE/i.test(callsignOf(plane)),
             lon: plane.lon,
             lat: plane.lat,
             altitude: plane.alt_baro === "ground" ? 0 : (plane.alt_baro ?? 0),

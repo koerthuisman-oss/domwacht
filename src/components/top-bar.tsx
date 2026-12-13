@@ -1,25 +1,36 @@
 import { useNow } from "#hooks/use-now";
 import { formatClock } from "#lib/format";
-import type { ReactNode } from "react";
+import { cn } from "cn";
+import type { CSSProperties, ReactNode } from "react";
 
-export function TopBar({ children }: { children: ReactNode }) {
+interface TopBarProps {
+  className?: string;
+  style?: CSSProperties;
+  children?: ReactNode;
+}
+
+export function TopBar({ className, style, children }: TopBarProps) {
   const now = useNow();
 
   return (
-    <header className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line bg-panel px-4 py-2">
-      <h1 className="text-sm font-bold tracking-[0.3em] text-glow uppercase glow">
-        domwacht <span className="text-dim">{"// utrecht"}</span>
-      </h1>
-      <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-1">{children}</div>
-      <time className="text-sm text-amber tabular-nums glow">{formatClock(now)}</time>
+    <header className={cn("flex items-center gap-x-6 glass px-4 py-2.5", className)} style={style}>
+      <div className="leading-none">
+        <h1 className="text-sm font-medium tracking-[0.28em] text-glow uppercase glow">domwacht</h1>
+        <p className="mt-1 label">utrecht · operationeel beeld</p>
+      </div>
+      <div className="flex flex-1 items-center gap-x-6">{children}</div>
+      <time className="text-base font-medium tracking-tight text-amber tabular-nums glow">
+        {formatClock(now)}
+      </time>
     </header>
   );
 }
 
-export function Counter({ label, value }: { label: string; value: number }) {
+export function Counter({ label, value }: { label: string; value: number | string }) {
   return (
-    <span className="label">
-      {label} <span className="text-text tabular-nums">{value}</span>
-    </span>
+    <div className="leading-none">
+      <div className="label">{label}</div>
+      <div className="mt-1 text-sm font-medium tracking-tight tabular-nums">{value}</div>
+    </div>
   );
 }

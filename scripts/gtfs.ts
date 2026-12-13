@@ -1,13 +1,16 @@
 // writes what the realtime feeds leave out, from the static dutch gtfs feed:
 // - src/lib/ov-routes.gen.json: the line number, vehicle type and operator of each route id
 // - src/lib/ov-stops.gen.json: where each stop in the region is, to place buses without gps
+// - src/lib/ov-shapes.gen.json: the road each route takes in the region, so those buses follow it
 // rerun it now and then with `pnpm gtfs`, as operators change their lines and stops
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { inRegion } from "../src/lib/region.ts";
+import { simplify } from "./simplify.ts";
 
 const feedUrl = "https://gtfs.ovapi.nl/nl/gtfs-nl.zip";
 const zipPath = join(tmpdir(), "gtfs-nl.zip");
@@ -79,6 +82,76 @@ writeFileSync(
   JSON.stringify(Object.fromEntries(stops)),
 );
 console.info(`wrote ${stops.size} stops`);
+
+// shapes.txt is 300 MB and trips.txt 70 MB, too much to hold as one string, so they stream
+
+/** calls `onRow` for every row of a file in the zip, with a function to read a field by name */
+async function streamTable(file: string, onRow: (field: (column: string) => string) => void) {
+  const unzip = spawn("unzip", ["-p", zipPath, file]);
+  let header: Array<string> | undefined;
+
+  for await (const line of createInterface({ input: unzip.stdout })) {
+    const [cells = []] = parseCsv(line);
+    if (!header) {
+      header = cells;
+      continue;
+    }
+    const columns = header;
+    onRow((column) => cells[columns.indexOf(column)] ?? "");
+  }
+}
+
+// the shapes that pass through the region, as they come by in shapes.txt
+const shapes = new Map<string, Array<[number, number]>>();
+let shapeId = "";
+let points: Array<[number, number]> = [];
+const keepShape = () => {
+  if (points.some(([lon, lat]) => inRegion(lon, lat))) {
+    shapes.set(shapeId, points);
+  }
+};
+await streamTable("shapes.txt", (cell) => {
+  if (cell("shape_id") !== shapeId) {
+    keepShape();
+    shapeId = cell("shape_id");
+    points = [];
+  }
+  points.push([Number(cell("shape_pt_lon")), Number(cell("shape_pt_lat"))]);
+});
+keepShape();
+
+// a route goes one way or the other, and most of its trips in a direction share one shape
+const shapeCounts = new Map<string, Map<string, number>>();
+await streamTable("trips.txt", (cell) => {
+  const shape = cell("shape_id");
+  if (!shapes.has(shape)) {
+    return;
+  }
+  const key = `${cell("route_id")}:${cell("direction_id")}`;
+  const counts = shapeCounts.get(key) ?? new Map<string, number>();
+  counts.set(shape, (counts.get(shape) ?? 0) + 1);
+  shapeCounts.set(key, counts);
+});
+
+const routeShapes = new Map<string, Array<[number, number]>>();
+for (const [key, counts] of shapeCounts) {
+  const [common] = [...counts].toSorted((a, b) => b[1] - a[1]);
+  const shape = common && shapes.get(common[0]);
+  if (shape) {
+    // only the part in the region matters, with a margin for vehicles just outside it
+    const nearby = shape.filter(([lon, lat]) => inRegion(lon, lat, 0.03));
+    routeShapes.set(
+      key,
+      simplify(nearby, 0.00005).map(([lon, lat]) => [round(lon), round(lat)]),
+    );
+  }
+}
+
+writeFileSync(
+  new URL("ov-shapes.gen.json", outDirectory),
+  JSON.stringify(Object.fromEntries(routeShapes)),
+);
+console.info(`wrote ${routeShapes.size} route shapes`);
 
 function round(degrees: number) {
   return Math.round(degrees * 1e5) / 1e5;

@@ -17,15 +17,18 @@
     "deploy": "vp build && wrangler deploy",
     "typecheck": "tsc --noEmit",
     "gen": "wrangler types",
-    "gtfs": "node scripts/gtfs.ts"
+    "gtfs": "node scripts/gtfs.ts",
+    "places": "node scripts/places.ts",
+    "province": "node scripts/province.ts"
   },
   "dependencies": {
-    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/dm-mono": "^5.3.1",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-start": "^1.170.1",
     "cn": "^0.5.2",
     "fast-xml-parser": "^5.12.1",
     "gtfs-realtime-bindings": "^3.0.0",
+    "lucide": "^1.90.0",
     "maplibre-gl": "^6.22.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
