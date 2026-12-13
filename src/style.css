@@ -167,6 +167,22 @@ body::after {
   );
 }
 
+/* a sideways row without a scrollbar. its edges fade by --fade-start and --fade-end */
+@utility scroll-x {
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start, 0px),
+    #000 calc(100% - var(--fade-end, 0px)),
+    transparent
+  );
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* map popups scale in from the point they belong to */
 .maplibregl-popup-content {
   @apply border border-line bg-void/90 px-3 py-2 font-mono text-xs text-text backdrop-blur-md;

@@ -207,7 +207,7 @@ function Dashboard() {
     <LayerDock
       visible={visible}
       onToggle={(layer) => setVisible((current) => ({ ...current, [layer]: !current[layer] }))}
-      className="pointer-events-auto max-w-136"
+      className="pointer-events-auto"
     />
   );
 
@@ -279,7 +279,11 @@ function Dashboard() {
           </aside>
 
           <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-1.5">
-            <div className="materialize" style={enter("translateY(8px)", 150)}>
+            {/* as wide as the gap between the two side panels */}
+            <div
+              className="max-w-[calc(100%-43rem)] materialize"
+              style={enter("translateY(8px)", 150)}
+            >
               {layerDock}
             </div>
             <Credits />
@@ -288,10 +292,8 @@ function Dashboard() {
       ) : (
         <>
           <div className="pointer-events-none absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
-            <div className="flex justify-center">
-              <div className="materialize" style={enter("translateY(8px)", 150)}>
-                {layerDock}
-              </div>
+            <div className="materialize" style={enter("translateY(8px)", 150)}>
+              {layerDock}
             </div>
 
             <section
