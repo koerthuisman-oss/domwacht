@@ -81,3 +81,8 @@ as failing, and its panel shows the lost link
 
 it needs the workers paid plan: decoding the national realtime feed takes more cpu time than the
 free plan allows
+
+## license
+
+[AGPL-3.0](LICENSE). if you run a changed version, also as a web service, you must publish its source
+under the same license
