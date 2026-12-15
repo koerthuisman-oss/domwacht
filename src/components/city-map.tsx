@@ -7,6 +7,7 @@ import {
   animate,
   animatePulse,
   basemapUrl,
+  freshMinutes,
   heatPoints,
   incidentPoints,
   layerGroups,
@@ -144,7 +145,6 @@ export function CityMap({
   useEffect(() => {
     let created: MapLibre | undefined;
     let cancelled = false;
-    let stopPulse: (() => void) | undefined;
     let radarTimer: ReturnType<typeof setInterval> | undefined;
     let popup: Popup | undefined;
     let stopTrackpad: (() => void) | undefined;
@@ -199,7 +199,6 @@ export function CityMap({
         void instance.getSource<GeoJSONSource>("province-mask")?.setData(mask);
         void instance.getSource<GeoJSONSource>("province-outline")?.setData(outline);
 
-        stopPulse = animatePulse(instance);
         void showLatestRadar(instance);
         radarTimer = setInterval(() => void showLatestRadar(instance), radarRefresh);
         setMap(instance);
@@ -270,7 +269,6 @@ export function CityMap({
 
     return () => {
       cancelled = true;
-      stopPulse?.();
       stopTrackpad?.();
       clearInterval(radarTimer);
       created?.remove();
@@ -293,6 +291,13 @@ export function CityMap({
       setPoints(map, "incidents", incidentPoints(incidents, minute * 60_000));
     }
   }, [map, incidents, minute]);
+
+  // the ripple redraws the whole map every frame, so only while there is one to see
+  const pulsing =
+    visible.incidents &&
+    incidents.some(({ place, time }) => place && minute * 60_000 - time < freshMinutes * 60_000);
+
+  useEffect(() => (map && pulsing ? animatePulse(map) : undefined), [map, pulsing]);
 
   useEffect(() => {
     if (map) {
