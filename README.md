@@ -29,7 +29,9 @@ without a key:
   aerial photo of the netherlands, under the data when the "foto" layer is on
 - [adsb.lol](https://adsb.lol): aircraft, with helicopters and trauma helicopters (callsign LIFE…)
   marked
-- [ndw](https://opendata.ndw.nu): jams, accidents, obstacles, closures, roadworks and bridge openings
+- [ndw](https://opendata.ndw.nu): jams, accidents, obstacles, closures, roadworks and bridge openings,
+  and the speed every detection loop on the motorways measures each minute, which colors the
+  motorways green, amber, red or dark red
 - [luchtmeetnet](https://www.luchtmeetnet.nl): the air quality index of the stations in the region
 - [rijkswaterstaat](https://waterinfo.rws.nl): water levels on the lek, the vecht and the canals
 - [meteoalarm](https://meteoalarm.org): the knmi weather warnings
@@ -80,6 +82,9 @@ pnpm dev
   openstreetmap
 - `pnpm province` regenerates `src/lib/province.gen.json`, the border of the province, from the
   kadaster's administrative boundaries on [pdok](https://www.pdok.nl)
+- `pnpm traffic` regenerates `src/lib/traffic.gen.json`, the detection loops on the motorways in
+  the region and the stretches between them, from ndw's register of measurement sites (a 13 MB
+  download, over 400 MB as text)
 - `pnpm cameras` regenerates `src/lib/cameras.gen.json`, the city's street cameras, from its
   camera register
 

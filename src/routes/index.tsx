@@ -24,6 +24,7 @@ import {
   fetchNews,
   fetchParking,
   fetchRoads,
+  fetchTraffic,
   fetchTrains,
   fetchVehicles,
   fetchWarnings,
@@ -93,6 +94,7 @@ function Dashboard() {
   const history = usePoll(fetchHistory, 5 * minute, pending([]));
   const warnings = usePoll(fetchWarnings, 10 * minute, pending([]));
   const roads = usePoll(fetchRoads, 2 * minute, pending([]));
+  const traffic = usePoll(fetchTraffic, minute, pending({}));
   const airQuality = usePoll(fetchAirQuality, 15 * minute, pending([]));
   const parking = usePoll(fetchParking, 2 * minute, pending([]));
   const water = usePoll(fetchWater, 10 * minute, pending([]));
@@ -227,6 +229,7 @@ function Dashboard() {
         history={history.data}
         aircraft={aircraft.data}
         roads={roads.data}
+        traffic={traffic.data}
         airQuality={airQuality.data}
         parking={parking.data}
         water={water.data}

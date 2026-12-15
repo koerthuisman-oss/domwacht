@@ -57,6 +57,10 @@ export const fetchRoads = createServerFn().handler((): Promise<Snapshot<Array<Ro
   feedHub().roads(),
 );
 
+export const fetchTraffic = createServerFn().handler(
+  (): Promise<Snapshot<Record<string, number>>> => feedHub().traffic(),
+);
+
 export const fetchAirQuality = createServerFn().handler((): Promise<Snapshot<Array<AirQuality>>> =>
   feedHub().airQuality(),
 );

@@ -17,6 +17,8 @@ import {
   cameraPoints,
   provinceShapes,
   roadPoints,
+  readTrafficShape,
+  trafficLines,
   selectIncident,
   setPoints,
   showLatestRadar,
@@ -29,7 +31,7 @@ import {
   webcamPoints,
 } from "#lib/map-layers";
 import { panWithTrackpad } from "#lib/trackpad";
-import type { LayerName, WebcamProperties } from "#lib/map-layers";
+import type { LayerName, TrafficShape, WebcamProperties } from "#lib/map-layers";
 import { center } from "#lib/region";
 import type {
   Aircraft,
@@ -55,6 +57,8 @@ interface CityMapProps {
   history: Array<PastIncident>;
   aircraft: Array<Aircraft>;
   roads: Array<RoadEvent>;
+  /** the speed at each motorway loop, by its id */
+  traffic: Record<string, number>;
   airQuality: Array<AirQuality>;
   parking: Array<Parking>;
   water: Array<WaterLevel>;
@@ -75,6 +79,7 @@ const clickableLayers = [
   "incidents",
   "aircraft",
   "roads",
+  "traffic",
   "air",
   "parking",
   "water-levels",
@@ -117,6 +122,7 @@ export function CityMap({
   history,
   aircraft,
   roads,
+  traffic,
   airQuality,
   parking,
   water,
@@ -133,6 +139,8 @@ export function CityMap({
   const onSelect = useRef(onSelectIncident);
   /** the province's bounds, to open on. `null` once the map has opened on them */
   const openOn = useRef<[number, number, number, number] | null>(null);
+  /** where the motorway stretches are, loaded with the map */
+  const trafficShape = useRef<TrafficShape | null>(null);
   const [map, setMap] = useState<MapLibre>();
   const now = useNow();
 
@@ -157,6 +165,7 @@ export function CityMap({
         { default: places },
         { default: cameras },
         { default: province },
+        { default: trafficJson },
       ] = await Promise.all([
         import("maplibre-gl"),
         // maplibre finds its worker by a path vite can't follow, so vite bundles it here
@@ -166,6 +175,7 @@ export function CityMap({
         import("../lib/places.gen.json"),
         import("../lib/cameras.gen.json"),
         import("../lib/province.gen.json"),
+        import("../lib/traffic.gen.json"),
       ]);
 
       setWorkerUrl(workerUrl);
@@ -196,6 +206,7 @@ export function CityMap({
 
         const { mask, outline, bounds } = provinceShapes(province);
         openOn.current = bounds;
+        trafficShape.current = readTrafficShape(trafficJson);
         void instance.getSource<GeoJSONSource>("province-mask")?.setData(mask);
         void instance.getSource<GeoJSONSource>("province-outline")?.setData(outline);
 
@@ -311,6 +322,12 @@ export function CityMap({
       setPoints(map, "roads", roadPoints(roads));
     }
   }, [map, roads]);
+
+  useEffect(() => {
+    if (map && trafficShape.current) {
+      setPoints(map, "traffic", trafficLines(trafficShape.current, traffic));
+    }
+  }, [map, traffic]);
 
   useEffect(() => {
     if (map) {

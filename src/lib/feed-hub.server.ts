@@ -7,6 +7,7 @@ import { loadVehicles } from "#lib/ov.server";
 import { loadIncidents } from "#lib/p2000.server";
 import { loadParking } from "#lib/parking.server";
 import { loadRoadEvents } from "#lib/roads.server";
+import { loadTraffic } from "#lib/traffic.server";
 import { loadTrains } from "#lib/trains.server";
 import type { Incident, PastIncident } from "#lib/types";
 import { loadWarnings } from "#lib/warnings.server";
@@ -56,6 +57,8 @@ export class FeedHub extends DurableObject<Env> {
   #weather = new Feed(5 * minute, loadWeather);
   #warnings = new Feed(10 * minute, loadWarnings);
   #roads = new Feed(2 * minute, loadRoadEvents);
+  // ndw measures once a minute. an unchanged file is a 304
+  #traffic = new Feed(minute, loadTraffic);
   #airQuality = new Feed(15 * minute, loadAirQuality);
   #parking = new Feed(2 * minute, loadParking);
   #water = new Feed(10 * minute, loadWaterLevels);
@@ -144,6 +147,10 @@ export class FeedHub extends DurableObject<Env> {
 
   roads() {
     return this.#roads.read();
+  }
+
+  traffic() {
+    return this.#traffic.read();
   }
 
   airQuality() {

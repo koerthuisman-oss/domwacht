@@ -8,6 +8,7 @@ import {
   lateAfter,
   occupancyColor,
   roadColors,
+  trafficColor,
   trainColor,
   traumaColor,
   vehicleColors,
@@ -70,7 +71,7 @@ export const layerGroups = {
   trains: ["trains"],
   incidents: ["incident-pulse", "incidents", "incident-selected"],
   aircraft: ["aircraft"],
-  roads: ["roads"],
+  roads: ["traffic", "roads"],
   air: ["air"],
   parking: ["parking", "parking-labels"],
   water: ["water-levels", "water-level-labels"],
@@ -250,6 +251,42 @@ export const aircraftPoints = (aircraft: Array<Aircraft>) =>
         .join(" · "),
     }),
   );
+
+const trafficShape = v.object({
+  sites: v.record(v.string(), v.tuple([v.number(), v.number()])),
+  links: v.array(v.tuple([v.string(), v.string(), v.string()])),
+});
+
+export type TrafficShape = v.InferOutput<typeof trafficShape>;
+
+/** the motorway stretches between the loops of traffic.gen.json (made by `pnpm traffic`) */
+export const readTrafficShape = (json: unknown) => v.parse(trafficShape, json);
+
+/**
+ * each stretch in the color of its speed, the mean of the loops at its ends that measured one.
+ * a stretch without a speed is left out, like the route planners do
+ */
+export function trafficLines({ sites, links }: TrafficShape, speeds: Record<string, number>) {
+  const features: Array<Feature<LineString>> = [];
+
+  for (const [from, to, road] of links) {
+    const start = sites[from];
+    const end = sites[to];
+    const measured = [speeds[from], speeds[to]].filter((speed) => speed !== undefined);
+
+    if (start && end && measured.length > 0) {
+      const speed = Math.round(measured.reduce((sum, each) => sum + each, 0) / measured.length);
+
+      features.push({
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: [start, end] },
+        properties: { color: trafficColor(speed), label: `${road} · ${speed} km/u` },
+      });
+    }
+  }
+
+  return { type: "FeatureCollection", features } satisfies FeatureCollection<LineString>;
+}
 
 export const roadPoints = (events: Array<RoadEvent>) =>
   points(
@@ -723,6 +760,7 @@ export function addLayers(map: MapLibre) {
     "incidents",
     "aircraft",
     "roads",
+    "traffic",
     "air",
     "parking",
     "water-levels",
@@ -734,6 +772,21 @@ export function addLayers(map: MapLibre) {
   ]) {
     map.addSource(source, { type: "geojson", data: empty });
   }
+
+  // the motorways in the colors of their speed, on the basemap's roads and under all the rest.
+  // each carriageway to the right of the way it drives, as in the netherlands
+  map.addLayer({
+    id: "traffic",
+    type: "line",
+    source: "traffic",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": ["to-color", ["get", "color"]],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.5, 12, 3, 16, 6],
+      "line-offset": ["interpolate", ["linear"], ["zoom"], 8, 1, 12, 2, 16, 5],
+      "line-opacity": 0.9,
+    },
+  });
 
   addPoiLayers(map);
 

@@ -58,6 +58,26 @@ export function airQualityColor(index: number) {
   return "#a020f0";
 }
 
+/**
+ * the speed on a motorway in km/h, as the route planners show it: green when it flows, amber
+ * when it is slow, red in a jam and dark red when it stands still
+ */
+export function trafficColor(speed: number) {
+  if (speed < 20) {
+    return "#a3122e";
+  }
+
+  if (speed < 50) {
+    return "#ff3b5c";
+  }
+
+  if (speed < 80) {
+    return "#ffb02e";
+  }
+
+  return "#3ddc84";
+}
+
 /** green with room to spare, amber when filling up, red when (almost) full */
 export function occupancyColor(free: number, capacity: number) {
   const share = capacity > 0 ? free / capacity : 0;

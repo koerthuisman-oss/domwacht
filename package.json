@@ -22,7 +22,8 @@
     "places": "node scripts/places.ts",
     "province": "node scripts/province.ts",
     "cameras": "node scripts/cameras.ts",
-    "test": "vp test run"
+    "test": "vp test run",
+    "traffic": "node scripts/traffic.ts"
   },
   "dependencies": {
     "@fontsource/dm-mono": "^5.3.1",
