@@ -51,7 +51,8 @@ export class FeedHub extends DurableObject<Env> {
 
   #history = new Feed(5 * minute, async () => this.#readArchive());
   #news = new Feed(minute, loadNews);
-  #aircraft = new Feed(10_000, loadAircraft);
+  // adsb.lol allows 500 requests a day. adsb.fi allows more, but turns cloudflare away
+  #aircraft = new Feed(3 * minute, loadAircraft);
   #weather = new Feed(5 * minute, loadWeather);
   #warnings = new Feed(10 * minute, loadWarnings);
   #roads = new Feed(2 * minute, loadRoadEvents);

@@ -27,7 +27,7 @@ without a key:
 - [pdok locatieserver](https://www.pdok.nl): geocoding of the p2000 messages
 - [pdok luchtfoto](https://www.pdok.nl): this year's
   aerial photo of the netherlands, under the data when the "foto" layer is on
-- [adsb.fi](https://adsb.fi): aircraft, with helicopters and trauma helicopters (callsign LIFE…)
+- [adsb.lol](https://adsb.lol): aircraft, with helicopters and trauma helicopters (callsign LIFE…)
   marked
 - [ndw](https://opendata.ndw.nu): jams, accidents, obstacles, closures, roadworks and bridge openings
 - [luchtmeetnet](https://www.luchtmeetnet.nl): the air quality index of the stations in the region
