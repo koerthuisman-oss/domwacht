@@ -44,6 +44,7 @@ export async function loadTrains(): Promise<Array<Train>> {
     headers: { "Ocp-Apim-Subscription-Key": key },
     signal: AbortSignal.timeout(8000),
   });
+
   if (!result.ok) {
     throw new Error(`ns answered ${result.status}`);
   }

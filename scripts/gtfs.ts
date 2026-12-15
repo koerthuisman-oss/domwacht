@@ -20,9 +20,11 @@ const outDirectory = new URL("../src/lib/", import.meta.url);
 if (!existsSync(zipPath)) {
   console.info(`downloading ${feedUrl}`);
   const response = await fetch(feedUrl);
+
   if (!response.ok) {
     throw new Error(`gtfs download failed: ${response.status}`);
   }
+
   writeFileSync(zipPath, new Uint8Array(await response.arrayBuffer()));
 }
 
@@ -33,8 +35,10 @@ function readTable(file: string) {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
+
   const [header = [], ...rows] = parseCsv(csv);
   const field = (row: Array<string>, column: string) => row[header.indexOf(column)] ?? "";
+
   return { rows, field };
 }
 
@@ -48,9 +52,11 @@ const operatorNames = new Map(
 
 const { rows, field } = readTable("routes.txt");
 const routes = new Map<string, [string, number, string]>();
+
 for (const row of rows) {
   const routeId = field(row, "route_id");
   const agencyId = field(row, "agency_id");
+
   if (routeId) {
     routes.set(routeId, [
       field(row, "route_short_name"),
@@ -68,9 +74,11 @@ console.info(`wrote ${routes.size} routes`);
 
 const stopTable = readTable("stops.txt");
 const stops = new Map<string, [number, number]>();
+
 for (const row of stopTable.rows) {
   const lon = Number(stopTable.field(row, "stop_lon"));
   const lat = Number(stopTable.field(row, "stop_lat"));
+
   if (inRegion(lon, lat)) {
     // five decimals is about a meter
     stops.set(stopTable.field(row, "stop_id"), [round(lon), round(lat)]);
@@ -92,10 +100,12 @@ async function streamTable(file: string, onRow: (field: (column: string) => stri
 
   for await (const line of createInterface({ input: unzip.stdout })) {
     const [cells = []] = parseCsv(line);
+
     if (!header) {
       header = cells;
       continue;
     }
+
     const columns = header;
     onRow((column) => cells[columns.indexOf(column)] ?? "");
   }
@@ -105,28 +115,35 @@ async function streamTable(file: string, onRow: (field: (column: string) => stri
 const shapes = new Map<string, Array<[number, number]>>();
 let shapeId = "";
 let points: Array<[number, number]> = [];
+
 const keepShape = () => {
   if (points.some(([lon, lat]) => inRegion(lon, lat))) {
     shapes.set(shapeId, points);
   }
 };
+
 await streamTable("shapes.txt", (cell) => {
   if (cell("shape_id") !== shapeId) {
     keepShape();
     shapeId = cell("shape_id");
     points = [];
   }
+
   points.push([Number(cell("shape_pt_lon")), Number(cell("shape_pt_lat"))]);
 });
+
 keepShape();
 
 // a route goes one way or the other, and most of its trips in a direction share one shape
 const shapeCounts = new Map<string, Map<string, number>>();
+
 await streamTable("trips.txt", (cell) => {
   const shape = cell("shape_id");
+
   if (!shapes.has(shape)) {
     return;
   }
+
   const key = `${cell("route_id")}:${cell("direction_id")}`;
   const counts = shapeCounts.get(key) ?? new Map<string, number>();
   counts.set(shape, (counts.get(shape) ?? 0) + 1);
@@ -134,9 +151,11 @@ await streamTable("trips.txt", (cell) => {
 });
 
 const routeShapes = new Map<string, Array<[number, number]>>();
+
 for (const [key, counts] of shapeCounts) {
   const [common] = [...counts].toSorted((a, b) => b[1] - a[1]);
   const shape = common && shapes.get(common[0]);
+
   if (shape) {
     // only the part in the region matters, with a margin for vehicles just outside it
     const nearby = shape.filter(([lon, lat]) => inRegion(lon, lat, 0.03));
@@ -194,5 +213,6 @@ function parseCsv(text: string) {
   if (cell || row.length > 0) {
     table.push([...row, cell]);
   }
+
   return table;
 }

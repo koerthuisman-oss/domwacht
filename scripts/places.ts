@@ -38,14 +38,17 @@ async function ask(server: string) {
     signal: AbortSignal.timeout(150_000),
   });
   const text = await response.text();
+
   if (!response.ok || !text.startsWith("{")) {
     throw new Error(`${server} answered ${response.status}`);
   }
+
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the overpass json format
   return (JSON.parse(text) as { elements: Array<Element> }).elements;
 }
 
 let elements: Array<Element> | undefined;
+
 for (const server of servers) {
   try {
     // oxlint-disable-next-line no-await-in-loop -- one server at a time, until one answers
@@ -55,6 +58,7 @@ for (const server of servers) {
     console.info(String(error));
   }
 }
+
 if (!elements) {
   throw new Error("no overpass server answered");
 }
@@ -64,9 +68,11 @@ function kindOf(tags: Record<string, string>) {
   if (tags["railway"] === "station") {
     return tags["station"] === "light_rail" ? "tram" : "station";
   }
+
   if (tags["emergency"] === "ambulance_station") {
     return "ambulance";
   }
+
   return tags["amenity"] === "fire_station" ? "fire" : (tags["amenity"] ?? "");
 }
 
@@ -75,6 +81,7 @@ const round = (degrees: number) => Math.round(degrees * 1e5) / 1e5;
 const places = elements.flatMap(({ lat, lon, center, tags = {} }) => {
   const place = center ?? (lat !== undefined && lon !== undefined ? { lat, lon } : undefined);
   const kind = kindOf(tags);
+
   return place && kind ? [[kind, tags["name"] ?? "", round(place.lon), round(place.lat)]] : [];
 });
 

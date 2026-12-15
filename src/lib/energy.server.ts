@@ -15,6 +15,7 @@ const pricesResponse = v.object({
 
 const dutchDay = (time: number) =>
   new Date(time).toLocaleDateString("sv", { timeZone: "Europe/Amsterdam" });
+
 const dutchHour = (time: number) =>
   Number(
     new Date(time).toLocaleString("en", {

@@ -7,8 +7,10 @@ const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
+
   timer ??= setInterval(() => {
     now = Date.now();
+
     for (const notify of listeners) {
       notify();
     }
@@ -16,9 +18,11 @@ function subscribe(listener: () => void) {
 
   return () => {
     listeners.delete(listener);
+
     if (listeners.size > 0) {
       return;
     }
+
     clearInterval(timer);
     timer = undefined;
   };

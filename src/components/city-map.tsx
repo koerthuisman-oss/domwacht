@@ -167,7 +167,9 @@ export function CityMap({
         import("../lib/cameras.gen.json"),
         import("../lib/province.gen.json"),
       ]);
+
       setWorkerUrl(workerUrl);
+
       if (cancelled || !container.current) {
         return;
       }
@@ -180,6 +182,7 @@ export function CityMap({
         // the credits are in the page, the panels would cover the control
         attributionControl: false,
       });
+
       created = instance;
       stopTrackpad = panWithTrackpad(instance, container.current);
 
@@ -190,15 +193,18 @@ export function CityMap({
         setPoints(instance, "stops", stopPoints(stops));
         setPoints(instance, "places", placePoints(places));
         setPoints(instance, "cameras", cameraPoints(cameras));
+
         const { mask, outline, bounds } = provinceShapes(province);
         openOn.current = bounds;
         void instance.getSource<GeoJSONSource>("province-mask")?.setData(mask);
         void instance.getSource<GeoJSONSource>("province-outline")?.setData(outline);
+
         stopPulse = animatePulse(instance);
         void showLatestRadar(instance);
         radarTimer = setInterval(() => void showLatestRadar(instance), radarRefresh);
         setMap(instance);
       }
+
       instance.on("load", () => void setUp());
 
       // written straight to the element: a re-render per mouse move would cost frames
@@ -223,11 +229,15 @@ export function CityMap({
         const label: unknown =
           feature.properties["label"] ??
           (typeof name === "string" ? [name, kind].filter(Boolean).join(" · ") : undefined);
+
         const id: unknown = feature.properties["id"];
+
         if (feature.layer.id === "incidents" && typeof id === "string") {
           onSelect.current(id);
         }
+
         const webcam = feature.layer.id === "webcams" && readWebcam(feature.properties);
+
         if (webcam) {
           popup = new MapPopup({ offset: 12, maxWidth: "none" })
             .setLngLat(event.lngLat)
@@ -235,6 +245,7 @@ export function CityMap({
             .addTo(instance);
           return;
         }
+
         // set as text, the labels come from scraped pages
         if (typeof label === "string") {
           popup = new MapPopup({ offset: 12 })
@@ -248,6 +259,7 @@ export function CityMap({
         instance.on("mouseenter", layer, () => {
           instance.getCanvas().style.cursor = "pointer";
         });
+
         instance.on("mouseleave", layer, () => {
           instance.getCanvas().style.cursor = "";
         });
@@ -270,10 +282,12 @@ export function CityMap({
     () => (map ? animate(map, "vehicles", vehicles, vehiclePoints) : undefined),
     [map, vehicles],
   );
+
   useEffect(() => (map ? animate(map, "trains", trains, trainPoints) : undefined), [map, trains]);
 
   // the age of an incident changes every second, but redrawing every minute is enough
   const minute = Math.floor(now / 60_000);
+
   useEffect(() => {
     if (map) {
       setPoints(map, "incidents", incidentPoints(incidents, minute * 60_000));
@@ -333,14 +347,17 @@ export function CityMap({
     if (!map) {
       return;
     }
+
     for (const name of layerNames) {
       const visibility = visible[name] ? "visible" : "none";
+
       for (const layer of layerGroups[name]) {
         if (map.getLayer(layer)) {
           map.setLayoutProperty(layer, "visibility", visibility);
         }
       }
     }
+
     setBasemapLines(map, !visible.luchtfoto);
   }, [map, visible]);
 
@@ -349,7 +366,9 @@ export function CityMap({
     if (!map || !container.current) {
       return;
     }
+
     const sheet = Math.round(container.current.clientHeight * 0.46) + 16;
+
     map.setPadding(
       layout === "desktop"
         ? { top: 80, bottom: 64, left: 344, right: 344 }

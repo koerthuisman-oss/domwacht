@@ -27,9 +27,11 @@ export class Feed<T> {
     if (!this.#snapshot) {
       await this.#refreshing;
     }
+
     if (!this.#snapshot) {
       throw new Error("the upstream failed, the next try waits for the interval");
     }
+
     return this.#snapshot;
   }
 

@@ -10,8 +10,10 @@ export async function fetchOk(url: string, timeout = 8000) {
     headers: { "user-agent": userAgent },
     signal: AbortSignal.timeout(timeout),
   });
+
   if (!response.ok) {
     throw new Error(`${url} answered ${response.status}`);
   }
+
   return response;
 }

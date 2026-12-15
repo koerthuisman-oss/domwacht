@@ -16,11 +16,11 @@ export default defineConfig({
     tailwindcss(),
   ]),
 
-  // the strictest mix of genred, uncalled and the old antfu + tanstack router eslint configs,
-  // on top of the cloudflare preset. every rule is an error, warnings get ignored anyway
   // the maplibre worker imports shared chunks, which only an es worker can
   worker: { format: "es" },
 
+  // the strictest mix of genred, uncalled and the old antfu + tanstack router eslint configs,
+  // on top of the cloudflare preset. every rule is an error, warnings get ignored anyway
   lint: {
     extends: [cloudflareLint],
     categories: {

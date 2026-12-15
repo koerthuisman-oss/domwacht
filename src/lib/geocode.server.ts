@@ -61,6 +61,7 @@ async function locate(text: string): Promise<Place | null> {
       mentions(text, doc.straatnaam) &&
       mentions(text, doc.woonplaatsnaam),
   );
+
   if (street) {
     return toPlace(street, "street");
   }
@@ -69,6 +70,7 @@ async function locate(text: string): Promise<Place | null> {
   const town = towns
     .filter((doc) => mentions(text, doc.woonplaatsnaam))
     .toSorted((a, b) => b.woonplaatsnaam.length - a.woonplaatsnaam.length)[0];
+
   return town ? toPlace(town, "town") : null;
 }
 
@@ -78,14 +80,17 @@ const maxPlaces = 2000;
 
 export async function geocode(text: string) {
   const known = places.get(text);
+
   if (known !== undefined) {
     return known;
   }
 
   const place = await locate(text);
+
   if (places.size >= maxPlaces) {
     places.clear();
   }
+
   places.set(text, place);
   return place;
 }

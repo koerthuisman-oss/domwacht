@@ -42,15 +42,18 @@ export async function loadWaterLevels(): Promise<Array<WaterLevel>> {
     }),
     signal: AbortSignal.timeout(10_000),
   });
+
   if (!result.ok) {
     throw new Error(`rijkswaterstaat answered ${result.status}`);
   }
 
   const latest = new Map<string, WaterLevel>();
+
   for (const series of v.parse(response, await result.json()).WaarnemingenLijst) {
     for (const measurement of series.MetingenLijst) {
       const measuredAt = Date.parse(measurement.Tijdstip);
       const current = latest.get(series.Locatie.Code);
+
       if (!current || measuredAt > current.measuredAt) {
         latest.set(series.Locatie.Code, {
           id: series.Locatie.Code,

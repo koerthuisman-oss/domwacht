@@ -24,11 +24,14 @@ const collection = v.object({
 });
 
 const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });
+
 if (!response.ok) {
   throw new Error(`pdok answered ${response.status}`);
 }
+
 const { features } = v.parse(collection, await response.json());
 const utrecht = features.find((feature) => feature.properties.naam === "Utrecht");
+
 if (!utrecht) {
   throw new Error("pdok has no province named Utrecht");
 }

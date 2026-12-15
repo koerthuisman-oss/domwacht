@@ -31,9 +31,11 @@ export async function loadWeather(): Promise<Weather | null> {
 
   const measurements = actual.stationmeasurements.find(({ stationid }) => stationid === stationId);
   const parsed = v.safeParse(stationMeasurement, measurements);
+
   if (!parsed.success) {
     return null;
   }
+
   const station = parsed.output;
 
   return {

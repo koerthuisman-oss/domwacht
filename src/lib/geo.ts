@@ -10,6 +10,7 @@ export function distance(a: LonLat, b: LonLat) {
   const h =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.sin(dLon / 2) ** 2;
+
   return 2 * earthRadius * Math.asin(Math.sqrt(h));
 }
 
@@ -22,6 +23,7 @@ export function bearing(a: LonLat, b: LonLat) {
   const x =
     Math.cos(radians(a.lat)) * Math.sin(radians(b.lat)) -
     Math.sin(radians(a.lat)) * Math.cos(radians(b.lat)) * Math.cos(dLon);
+
   return (degrees(Math.atan2(y, x)) + 360) % 360;
 }
 
@@ -30,6 +32,7 @@ export function offset(from: LonLat, heading: number, meters: number): LonLat {
   const angle = radians(heading);
   const dLat = (meters * Math.cos(angle)) / earthRadius;
   const dLon = (meters * Math.sin(angle)) / (earthRadius * Math.cos(radians(from.lat)));
+
   return { lon: from.lon + degrees(dLon), lat: from.lat + degrees(dLat) };
 }
 

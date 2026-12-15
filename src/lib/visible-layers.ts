@@ -41,15 +41,19 @@ export const visibleLayersAtom = atomWithStorage<Record<LayerName, boolean>>(
         if (!parsed.success) {
           return initialValue;
         }
+
         const layers = { ...allOn };
+
         for (const name of layerNames) {
           layers[name] = parsed.output[name] ?? true;
         }
+
         return layers;
       } catch {
         return initialValue;
       }
     },
+
     setItem(key, value) {
       try {
         json.setItem(key, value);
@@ -57,6 +61,7 @@ export const visibleLayersAtom = atomWithStorage<Record<LayerName, boolean>>(
         // private mode or full: the switches still work, they just aren't kept
       }
     },
+
     removeItem(key) {
       try {
         json.removeItem(key);

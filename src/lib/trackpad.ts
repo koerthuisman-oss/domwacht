@@ -12,13 +12,16 @@ function fromTrackpad(event: WheelEvent) {
   if (event.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) {
     return false;
   }
+
   if (event.deltaX !== 0) {
     return true;
   }
+
   // not in the standard, so not in the dom types
   if ("wheelDeltaY" in event && typeof event.wheelDeltaY === "number" && event.wheelDeltaY !== 0) {
     return event.wheelDeltaY === -3 * event.deltaY;
   }
+
   return true;
 }
 
@@ -35,11 +38,14 @@ export function panWithTrackpad(map: MapLibre, element: HTMLElement) {
     if (event.ctrlKey) {
       return;
     }
+
     // one gesture stays one kind, so its momentum tail can't flip to zooming
     if (event.timeStamp - lastAt > gestureGap) {
       trackpad = fromTrackpad(event);
     }
+
     lastAt = event.timeStamp;
+
     if (!trackpad) {
       return;
     }

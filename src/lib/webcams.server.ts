@@ -39,6 +39,7 @@ export async function loadWebcams(): Promise<Array<Webcam>> {
     headers: { "x-windy-api-key": key },
     signal: AbortSignal.timeout(8000),
   });
+
   if (!result.ok) {
     throw new Error(`windy answered ${result.status}`);
   }

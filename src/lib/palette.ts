@@ -43,26 +43,33 @@ export function airQualityColor(index: number) {
   if (index <= 3) {
     return "#4fc3f7";
   }
+
   if (index <= 6) {
     return "#ffd54f";
   }
+
   if (index <= 8) {
     return "#ff9800";
   }
+
   if (index <= 10) {
     return "#f44336";
   }
+
   return "#a020f0";
 }
 
 /** green with room to spare, amber when filling up, red when (almost) full */
 export function occupancyColor(free: number, capacity: number) {
   const share = capacity > 0 ? free / capacity : 0;
+
   if (share < 0.1) {
     return "#ff3b5c";
   }
+
   if (share < 0.3) {
     return "#ffb02e";
   }
+
   return "#7dff7a";
 }

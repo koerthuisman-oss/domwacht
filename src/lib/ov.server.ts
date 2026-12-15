@@ -83,20 +83,25 @@ function viaShape(
   const points = shape.map(([lon, lat]) => ({ lon, lat }));
   const nearest = (place: LonLat) => {
     let best = { index: -1, away: Infinity };
+
     for (const [index, point] of points.entries()) {
       const away = distance(place, point);
+
       if (away < best.away) {
         best = { index, away };
       }
     }
+
     return best;
   };
 
   const start = nearest(from);
   const end = nearest(to);
+
   if (start.away > maxOffShape || end.away > maxOffShape || start.index >= end.index) {
     return [];
   }
+
   return points.slice(start.index + 1, end.index);
 }
 
@@ -106,9 +111,11 @@ function viaShape(
  */
 export function railPath(from: LonLat, heading: number, meters: number) {
   let best = { rail: rails[0] ?? [], index: -1, away: Infinity };
+
   for (const rail of rails) {
     for (const [index, point] of rail.entries()) {
       const away = distance(from, point);
+
       if (away < best.away) {
         best = { rail, index, away };
       }
@@ -116,6 +123,7 @@ export function railPath(from: LonLat, heading: number, meters: number) {
   }
 
   const { rail, index } = best;
+
   if (best.away > maxOffRails) {
     return { via: [], to: offset(from, heading, meters) };
   }
@@ -128,12 +136,16 @@ export function railPath(from: LonLat, heading: number, meters: number) {
   const via: Array<LonLat> = [];
   let left = meters;
   let at = from;
+
   for (let next = index + step; next >= 0 && next < rail.length; next += step) {
     const point = rail[next];
+
     if (!point) {
       break;
     }
+
     const leg = distance(at, point);
+
     if (leg >= left) {
       const share = left / leg;
       return {
@@ -144,10 +156,12 @@ export function railPath(from: LonLat, heading: number, meters: number) {
         },
       };
     }
+
     via.push(point);
     left -= leg;
     at = point;
   }
+
   // the track ends in the region, the train stops there on the map
   return { via, to: at };
 }
@@ -168,6 +182,7 @@ function stopTimes(update: gtfs.ITripUpdate) {
     const [lon, lat] = stops[stop.stopId ?? ""] ?? [];
     const arriveAt = toMs(stop.arrival?.time) ?? toMs(stop.departure?.time);
     const departAt = toMs(stop.departure?.time) ?? arriveAt;
+
     if (
       lon === undefined ||
       lat === undefined ||
@@ -204,6 +219,7 @@ function legAt(
       if (!previous) {
         return undefined;
       }
+
       const path = {
         from: previous.place,
         via: [],
@@ -211,6 +227,7 @@ function legAt(
         departAt: previous.departAt,
         arriveAt: stop.arriveAt,
       };
+
       return { path, next: stop };
     }
 
@@ -222,6 +239,7 @@ function legAt(
         departAt: stop.arriveAt,
         arriveAt: stop.departAt,
       };
+
       return { path, next: stop };
     }
   }
@@ -245,9 +263,11 @@ export async function loadVehicles(): Promise<Array<Vehicle>> {
     positions.entity.flatMap((entity) => {
       const { position, timestamp, trip } = entity.vehicle ?? {};
       const seenAt = toMs(timestamp);
+
       if (!position || seenAt === null || now - seenAt > maxGpsAge) {
         return [];
       }
+
       const place = { lon: position.longitude, lat: position.latitude };
       return [[entity.id, { place, seenAt, routeId: trip?.routeId }]];
     }),
@@ -262,6 +282,7 @@ export async function loadVehicles(): Promise<Array<Vehicle>> {
     const leg = legAt(stopTimes(tripUpdate), now);
     const fix = fixes.get(entity.id);
     fixes.delete(entity.id);
+
     if (!leg) {
       return [];
     }
@@ -271,6 +292,7 @@ export async function loadVehicles(): Promise<Array<Vehicle>> {
     const { from, to, departAt, arriveAt } = fix
       ? { from: fix.place, to: leg.next.place, departAt: fix.seenAt, arriveAt: leg.next.arriveAt }
       : leg.path;
+
     const path: VehiclePath = {
       from,
       via: viaShape(routeId, directionId, from, to),
@@ -278,6 +300,7 @@ export async function loadVehicles(): Promise<Array<Vehicle>> {
       departAt,
       arriveAt,
     };
+
     return [
       {
         id: entity.id,

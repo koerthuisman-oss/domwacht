@@ -18,6 +18,7 @@ export function positionAt(
   for (const [index, leg] of legs.entries()) {
     const start = line[index];
     const end = line[index + 1];
+
     if (start && end && (left <= leg || index === legs.length - 1)) {
       const share = leg === 0 ? 1 : Math.min(left / leg, 1);
       return {
@@ -25,7 +26,9 @@ export function positionAt(
         lat: start.lat + (end.lat - start.lat) * share,
       };
     }
+
     left -= leg;
   }
+
   return to;
 }

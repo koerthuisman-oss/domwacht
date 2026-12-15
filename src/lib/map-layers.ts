@@ -183,6 +183,7 @@ export const vehiclePoints = (vehicles: Array<Vehicle>, now: number) =>
     (vehicle) => {
       const color = vehicleColors[vehicle.kind];
       const late = vehicle.delay !== null && vehicle.delay >= lateAfter;
+
       return {
         line: vehicle.line,
         kind: vehicle.kind,
@@ -539,10 +540,12 @@ function addPoiLayers(map: MapLibre) {
 /** twice the area enclosed by `ring`, positive when it runs counterclockwise */
 function signedArea(ring: Array<Position>) {
   let area = 0;
+
   for (const [index, [x1 = 0, y1 = 0] = []] of ring.entries()) {
     const [x2 = 0, y2 = 0] = ring[(index + 1) % ring.length] ?? [];
     area += x1 * y2 - x2 * y1;
   }
+
   return area;
 }
 
@@ -556,6 +559,7 @@ export function provinceShapes(json: unknown) {
     v.array(v.array(v.tuple([v.number(), v.number()]))),
     json,
   );
+
   const world: Array<Position> = [
     [-180, -85],
     [180, -85],
@@ -563,6 +567,7 @@ export function provinceShapes(json: unknown) {
     [-180, 85],
     [-180, -85],
   ];
+
   const holes = rings.map((ring) =>
     Math.sign(signedArea(ring)) === Math.sign(signedArea(world)) ? ring.toReversed() : ring,
   );
@@ -572,9 +577,11 @@ export function provinceShapes(json: unknown) {
     geometry: { type: "Polygon", coordinates: [world, ...holes] },
     properties: {},
   };
+
   const corners = rings.flat();
   const lons = corners.map(([lon = 0]) => lon);
   const lats = corners.map(([, lat = 0]) => lat);
+
   /** west, south, east, north, so the map can open on the whole province */
   const bounds: [number, number, number, number] = [
     Math.min(...lons),
@@ -591,6 +598,7 @@ export function provinceShapes(json: unknown) {
       properties: {},
     })),
   };
+
   return { mask, outline, bounds };
 }
 
@@ -636,6 +644,7 @@ function addProvinceLayers(map: MapLibre) {
 function planeIcon(size: number) {
   const canvas = new OffscreenCanvas(size, size);
   const context = canvas.getContext("2d");
+
   if (!context) {
     throw new Error("no 2d canvas context");
   }
@@ -657,6 +666,7 @@ const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
 /** draws the images the layers use. they must exist before the layers, or maplibre warns */
 export async function addImages(map: MapLibre) {
   map.addImage("plane", planeIcon(32), { sdf: true });
+
   for (const color of Object.values(vehicleColors)) {
     for (const filled of [true, false]) {
       for (const late of [true, false]) {
@@ -664,6 +674,7 @@ export async function addImages(map: MapLibre) {
       }
     }
   }
+
   addBadgeImage(map, trainColor, true, false);
   await addMarkerImages(map, markers);
 }
@@ -684,6 +695,7 @@ function addLuchtfoto(map: MapLibre) {
     // only the netherlands has tiles
     bounds: [3.2, 50.7, 7.3, 53.6],
   });
+
   map.addLayer(
     {
       id: "luchtfoto",
@@ -1000,6 +1012,7 @@ export function animate<T>(
   const draw = () => setPoints(map, source, toPoints(items, Date.now()));
   draw();
   const timer = setInterval(draw, 250);
+
   return () => clearInterval(timer);
 }
 
@@ -1013,6 +1026,7 @@ export function animatePulse(map: MapLibre) {
     map.setPaintProperty("incident-pulse", "circle-stroke-opacity", 1 - progress);
     frame = requestAnimationFrame(draw);
   };
+
   frame = requestAnimationFrame(draw);
 
   return () => cancelAnimationFrame(frame);
@@ -1032,6 +1046,7 @@ export async function showLatestRadar(map: MapLibre) {
 
   const { host, radar } = v.parse(rainViewerIndex, await response.json());
   const frame = radar.past.at(-1);
+
   if (!frame) {
     return;
   }
@@ -1043,6 +1058,7 @@ export async function showLatestRadar(map: MapLibre) {
     map.removeLayer("radar");
     map.removeSource("radar");
   }
+
   map.addSource("radar", { type: "raster", tiles, tileSize: 256, maxzoom: 7 });
   map.addLayer(
     { id: "radar", type: "raster", source: "radar", paint: { "raster-opacity": 0.32 } },

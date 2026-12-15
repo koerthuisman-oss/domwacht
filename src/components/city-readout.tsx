@@ -44,6 +44,7 @@ function ParkingGroup({ title, places, onSelect }: ParkingGroupProps) {
           {places.map((place) => {
             const color = occupancyColor(place.free, place.capacity);
             const used = Math.round((1 - place.free / place.capacity) * 100);
+
             return (
               <li key={place.id}>
                 <button

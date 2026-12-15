@@ -74,9 +74,11 @@ export const badgeImage = (color: string, filled: boolean, late: boolean) =>
 
 function canvas(width: number, height: number) {
   const context = new OffscreenCanvas(width * pixelRatio, height * pixelRatio).getContext("2d");
+
   if (!context) {
     throw new Error("no 2d canvas context");
   }
+
   context.scale(pixelRatio, pixelRatio);
   return context;
 }
@@ -88,6 +90,7 @@ function svgOf(icon: IconNode, color: string) {
       return `<${tag} ${pairs.join(" ")}/>`;
     })
     .join("");
+
   return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${children}</svg>`;
 }
 
@@ -104,6 +107,7 @@ async function markerData(icon: IconName, color: string) {
   context.lineWidth = edge;
   context.strokeStyle = color;
   context.stroke();
+
   const inset = (markerSize - iconSize) / 2;
   context.drawImage(image, inset, inset, iconSize, iconSize);
 
@@ -115,6 +119,7 @@ export async function addMarkerImages(map: MapLibre, markers: Array<[IconName, s
   await Promise.all(
     markers.map(async ([icon, color]) => {
       const name = markerImage(icon, color);
+
       if (!map.hasImage(name)) {
         map.addImage(name, await markerData(icon, color), { pixelRatio });
       }

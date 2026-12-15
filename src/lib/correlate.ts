@@ -40,6 +40,7 @@ const heliWindow = 45 * minute;
 export function linksFor(incident: Incident, { vehicles, roads, aircraft, news, now }: Context) {
   const { place } = incident;
   const age = now - incident.time;
+
   if (!place || age > maxAge) {
     return [];
   }

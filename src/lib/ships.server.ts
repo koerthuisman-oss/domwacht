@@ -29,9 +29,11 @@ const ships = new Map<string, Ship>();
 async function listen(key: string) {
   const response = await fetch(streamUrl, { headers: { Upgrade: "websocket" } });
   const socket = response.webSocket;
+
   if (!socket) {
     throw new Error(`aisstream answered ${response.status} without a websocket`);
   }
+
   socket.accept();
 
   const [west, south, east, north] = bounds;
@@ -50,9 +52,11 @@ async function listen(key: string) {
 
   socket.addEventListener("message", ({ data }) => {
     const parsed = v.safeParse(message, typeof data === "string" ? JSON.parse(data) : null);
+
     if (!parsed.success) {
       return;
     }
+
     const { MetaData: meta, Message: body } = parsed.output;
     const report = body.PositionReport;
     ships.set(String(meta.MMSI), {
@@ -70,6 +74,7 @@ async function listen(key: string) {
   await new Promise<void>((resolve) => {
     setTimeout(resolve, listenFor);
   });
+
   socket.close();
 }
 
@@ -81,11 +86,13 @@ export async function loadShips(): Promise<Array<Ship>> {
   }
 
   await listen(key);
+
   const now = Date.now();
   for (const [id, ship] of ships) {
     if (now - ship.seenAt > forgetAfter) {
       ships.delete(id);
     }
   }
+
   return [...ships.values()];
 }

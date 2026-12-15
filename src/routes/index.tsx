@@ -57,6 +57,7 @@ export const Route = createFileRoute("/")({
       fetchAircraft().catch(() => offline([])),
       fetchWeather().catch(() => offline(null)),
     ]);
+
     return { vehicles, incidents, news, aircraft, weather };
   },
   component: Dashboard,
@@ -112,6 +113,7 @@ function Dashboard() {
   const [sheetTab, setSheetTab] = useState<SheetTab>("p2000");
   // on a phone, tapping the open tab again folds the sheet away for the whole map
   const [sheetOpen, setSheetOpen] = useState(true);
+
   const pickSheetTab = (tab: SheetTab) => {
     setSheetOpen(!sheetOpen || tab !== sheetTab);
     setSheetTab(tab);
@@ -123,6 +125,7 @@ function Dashboard() {
         setSelectedId(null);
       }
     };
+
     addEventListener("keydown", onKeyDown);
     return () => removeEventListener("keydown", onKeyDown);
   }, []);
@@ -134,14 +137,17 @@ function Dashboard() {
     news: news.data,
     now,
   };
+
   const links = new Map(
     incidents.data.map((incident) => [incident.id, linksFor(incident, context)]),
   );
+
   const linkCount = [...links.values()].reduce((sum, list) => sum + list.length, 0);
   const estimated = vehicles.data.filter((vehicle) => vehicle.estimated).length;
 
   function pickFromList(incident: Incident) {
     setSelectedId(incident.id);
+
     if (incident.place) {
       setFocus({ lon: incident.place.lon, lat: incident.place.lat });
     }
@@ -150,6 +156,7 @@ function Dashboard() {
   // picked on the map: the list shows it, on a phone by switching to its tab
   function pickOnMap(id: string | null) {
     setSelectedId(id);
+
     if (id) {
       setSheetTab("p2000");
     }
@@ -182,7 +189,6 @@ function Dashboard() {
     nieuws: <NewsList items={news.data} initialIds={initialNewsIds} />,
   } satisfies Record<SheetTab, ReactNode>;
 
-  // the feed whose status a tab shows
   const feeds = {
     p2000: incidents,
     ov: vehicles,
@@ -201,9 +207,11 @@ function Dashboard() {
           // already the only one shown: then everything but it
           const alone = layerNames.every((name) => current[name] === (name === layer));
           const next = { ...current };
+
           for (const name of layerNames) {
             next[name] = alone ? name !== layer : name === layer;
           }
+
           return next;
         })
       }

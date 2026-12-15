@@ -26,12 +26,15 @@ function priorityOf(message: string): Incident["priority"] {
   if (!urgency) {
     return null;
   }
+
   if (urgency[1] === "1" || urgency[2] === "1") {
     return 1;
   }
+
   if (urgency[1] === "2" || urgency[2] === "2") {
     return 2;
   }
+
   return 3;
 }
 
@@ -53,6 +56,7 @@ function parseDutchTime(text: string) {
   const asUtc = Date.parse(`${year}-${month}-${day}T${time}Z`);
   // how far amsterdam is ahead of utc at that moment, one or two hours
   const amsterdam = new Date(asUtc).toLocaleString("sv", { timeZone: "Europe/Amsterdam" });
+
   return asUtc - (Date.parse(`${amsterdam.replace(" ", "T")}Z`) - asUtc);
 }
 
@@ -67,6 +71,7 @@ function parsePages(html: string) {
   )) {
     const message = decodeEntities(rawMessage.trim());
     const id = `${time}|${message}`;
+
     // the pagers by their name, without the ones that only listen in
     const units = [...rest.matchAll(unitPattern)].flatMap(([, capcode = ""]) => {
       const unit = decodeEntities(capcode).replace(/^\w+ Utrecht - /, "");

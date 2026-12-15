@@ -42,11 +42,13 @@ const pastIncident = v.object({
 export class FeedHub extends DurableObject<Env> {
   #vehicles = new Feed(15_000, loadVehicles);
   #trains = new Feed(20_000, loadTrains);
+
   #incidents = new Feed(20_000, async () => {
     const incidents = await loadIncidents();
     this.#archive(incidents);
     return incidents;
   });
+
   #history = new Feed(5 * minute, async () => this.#readArchive());
   #news = new Feed(minute, loadNews);
   #aircraft = new Feed(10_000, loadAircraft);
@@ -63,6 +65,7 @@ export class FeedHub extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, bindings: Env) {
     super(ctx, bindings);
+
     ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS incidents (
         id TEXT PRIMARY KEY,
@@ -91,6 +94,7 @@ export class FeedHub extends DurableObject<Env> {
         );
       }
     }
+
     this.ctx.storage.sql.exec(
       "DELETE FROM incidents WHERE time < ?",
       Date.now() - keepDays * 24 * 60 * minute,
@@ -102,6 +106,7 @@ export class FeedHub extends DurableObject<Env> {
     const rows = this.ctx.storage.sql
       .exec("SELECT * FROM incidents WHERE time >= ? ORDER BY time", since)
       .toArray();
+
     return Promise.resolve(v.parse(v.array(pastIncident), rows));
   }
 

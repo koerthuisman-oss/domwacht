@@ -19,6 +19,7 @@ export function HistoryStrip({ incidents }: { incidents: Array<PastIncident> }) 
   });
 
   const perDiscipline = new Map<Discipline, number>();
+
   for (const { discipline } of incidents) {
     perDiscipline.set(discipline, (perDiscipline.get(discipline) ?? 0) + 1);
   }

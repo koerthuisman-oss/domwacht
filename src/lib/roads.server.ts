@@ -30,6 +30,7 @@ async function readFeed(url: string) {
   if (!response.body) {
     throw new Error(`${url} has no body`);
   }
+
   const xml = response.body.pipeThrough(new DecompressionStream("gzip"));
   return new Response(xml).text();
 }
@@ -43,23 +44,30 @@ function kindOf(type: string, record: string): RoadEventKind {
   if (type === "AbnormalTraffic") {
     return "file";
   }
+
   if (type === "Accident") {
     return "ongeval";
   }
+
   // a broken-down car, or a pijlwagen (the arrow board truck) at roadworks
   if (type.endsWith("Obstruction")) {
     return "obstakel";
   }
+
   if (tag(record, "generalNetworkManagementType") === "bridgeSwingInOperation") {
     return "brug";
   }
+
   const management = tag(record, "roadOrCarriagewayOrLaneManagementType");
+
   if (management === "roadClosed" || management === "carriagewayClosures") {
     return "afsluiting";
   }
+
   if (tag(record, "causeType") === "roadMaintenance" || type.endsWith("Works")) {
     return "werk";
   }
+
   return "overig";
 }
 
@@ -67,9 +75,11 @@ function kindOf(type: string, record: string): RoadEventKind {
 function placeOf(record: string) {
   const lat = tag(record, "latitude");
   const lon = tag(record, "longitude");
+
   if (lat && lon) {
     return { lon: Number(lon), lat: Number(lat) };
   }
+
   const [first, second] = tag(record, "posList")?.split(/\s+/) ?? [];
   return first && second ? { lon: Number(second), lat: Number(first) } : null;
 }
@@ -114,6 +124,7 @@ export async function loadRoadEvents() {
     readRecords(feeds.safety),
     readRecords(feeds.bridges),
   ]);
+
   if (current.status === "rejected" && safety.status === "rejected") {
     throw new Error("ndw is unreachable");
   }

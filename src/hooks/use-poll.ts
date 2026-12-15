@@ -15,6 +15,7 @@ export function usePoll<T>(
   initial: Snapshot<T>,
 ) {
   const [snapshot, setSnapshot] = useState(initial);
+
   // a feed that hasn't loaded yet polls right away, the others wait their interval
   const firstPollIn = initial.updatedAt > 0 || initial.failing ? interval : 0;
 
@@ -26,6 +27,7 @@ export function usePoll<T>(
       if (document.visibilityState === "visible") {
         try {
           const next = await load();
+
           if (!stopped) {
             setSnapshot(next);
           }

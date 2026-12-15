@@ -52,12 +52,15 @@ async function loadBikeParkings(): Promise<Array<Parking>> {
     if (!parsed.success) {
       return [];
     }
+
     const { name, occupied, free } = parsed.output;
     // pop-up parkings have no capacity, full ones then report 0 free
     const capacity = parsed.output.capacity ?? occupied + free;
+
     if (capacity < minBikeCapacity) {
       return [];
     }
+
     return [
       {
         id: `fiets:${name}`,
@@ -100,6 +103,7 @@ async function loadCarParks(): Promise<Array<Parking>> {
     facilities.map(async ({ identifier, name, dynamicDataUrl, place }): Promise<Parking> => {
       const status = v.parse(carStatus, await (await fetchOk(dynamicDataUrl)).json())
         .parkingFacilityDynamicInformation.facilityActualStatus;
+
       return {
         id: `auto:${identifier}`,
         name: carParkName(name),
@@ -111,6 +115,7 @@ async function loadCarParks(): Promise<Array<Parking>> {
       };
     }),
   );
+
   // a few car parks report no capacity, so there is nothing to show for them
   return parks.flatMap((park) =>
     park.status === "fulfilled" && park.value.capacity > 0 ? [park.value] : [],
@@ -123,8 +128,10 @@ export async function loadParking() {
   const all = [bikes, cars].flatMap((result) =>
     result.status === "fulfilled" ? result.value : [],
   );
+
   if (all.length === 0) {
     throw new Error("no parking data");
   }
+
   return all;
 }

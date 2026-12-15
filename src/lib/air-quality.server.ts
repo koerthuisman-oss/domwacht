@@ -26,9 +26,11 @@ export async function loadAirQuality(): Promise<Array<AirQuality>> {
         `https://api.luchtmeetnet.nl/open_api/lki?station_number=${station.id}&order_by=timestamp_measured&order_direction=desc`,
       );
       const [latest] = v.parse(lkiResponse, await response.json()).data;
+
       if (!latest) {
         throw new Error(`no lki for ${station.id}`);
       }
+
       const { id, name, lon, lat } = station;
       return {
         id,

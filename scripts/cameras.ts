@@ -33,9 +33,11 @@ const response = await fetch(url, {
   headers: { "user-agent": "domwacht" },
   signal: AbortSignal.timeout(60_000),
 });
+
 if (!response.ok) {
   throw new Error(`geodata.utrecht.nl answered ${response.status}`);
 }
+
 const { features } = v.parse(collection, await response.json());
 
 const round = (degrees: number) => Math.round(degrees * 1e5) / 1e5;

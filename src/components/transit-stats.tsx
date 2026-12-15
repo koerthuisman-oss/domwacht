@@ -11,6 +11,7 @@ interface TransitStatsProps {
 
 export function TransitStats({ vehicles, trains }: TransitStatsProps) {
   const counts = new Map<VehicleKind, number>();
+
   for (const vehicle of vehicles) {
     counts.set(vehicle.kind, (counts.get(vehicle.kind) ?? 0) + 1);
   }

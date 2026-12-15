@@ -18,6 +18,7 @@ const field = (entry: string, tag: string) =>
 /** the warnings in effect now or later, in all of the netherlands */
 async function readFeed() {
   let lastError: unknown;
+
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       // oxlint-disable-next-line no-await-in-loop -- each attempt waits for the one before it
@@ -26,6 +27,7 @@ async function readFeed() {
       lastError = error;
     }
   }
+
   throw lastError;
 }
 
@@ -36,6 +38,7 @@ export async function loadWarnings(): Promise<Array<WeatherWarning>> {
   return entries.flatMap((entry) => {
     const level = levels.get(field(entry, "cap:severity"));
     const end = Date.parse(field(entry, "cap:expires"));
+
     if (!level || end < now) {
       return [];
     }
