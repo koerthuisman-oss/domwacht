@@ -40,7 +40,8 @@ export class Feed<T> {
     try {
       this.#snapshot = { data: await this.#load(), updatedAt: Date.now(), failing: false };
     } catch (error) {
-      // the panel only shows that the link is lost, the log says why
+      // the panel only shows that the link is lost, the worker log says why
+      // oxlint-disable-next-line no-console
       console.warn("a feed failed to refresh", error);
 
       if (this.#snapshot) {
