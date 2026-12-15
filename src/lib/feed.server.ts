@@ -40,9 +40,9 @@ export class Feed<T> {
     try {
       this.#snapshot = { data: await this.#load(), updatedAt: Date.now(), failing: false };
     } catch (error) {
-      // the panel only shows that the link is lost, the worker log says why
+      // the panel only shows that the link is lost, the worker log says why. as text: workers
+      // logs keeps only the stack of an error object, not its message
       // oxlint-disable-next-line no-console
-      // as text: workers logs keeps only the stack of an error object, not its message
       console.warn(`a feed failed to refresh: ${String(error)}`);
 
       if (this.#snapshot) {
