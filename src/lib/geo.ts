@@ -37,4 +37,8 @@ export function offset(from: LonLat, heading: number, meters: number): LonLat {
 }
 
 /** how far apart two headings are, 0 to 180 degrees */
-export const headingDifference = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+export function headingDifference(a: number, b: number) {
+  // % keeps the sign of a - b, so the turn is brought into [0, 360) first
+  const turn = (((a - b) % 360) + 360) % 360;
+  return Math.min(turn, 360 - turn);
+}

@@ -21,7 +21,7 @@ const disciplines = new Map<string, Discipline>([
 ]);
 
 /** "P 1" for the fire brigade, "A1", "A2" and "B" for ambulances */
-function priorityOf(message: string): Incident["priority"] {
+export function priorityOf(message: string): Incident["priority"] {
   const urgency = /^(?:P\s?([123])|A([12])|B\d?)\b/.exec(message);
   if (!urgency) {
     return null;
@@ -50,20 +50,27 @@ function placeText(message: string) {
     .trim();
 }
 
+/** how far amsterdam is ahead of utc at `time`, one or two hours */
+function amsterdamOffset(time: number) {
+  const amsterdam = new Date(time).toLocaleString("sv", { timeZone: "Europe/Amsterdam" });
+  return Date.parse(`${amsterdam.replace(" ", "T")}Z`) - time;
+}
+
 /** "13-12-2026 01:59:37" in dutch time, in ms since the epoch */
-function parseDutchTime(text: string) {
+export function parseDutchTime(text: string) {
   const [, day, month, year, time] = timePattern.exec(text) ?? [];
   const asUtc = Date.parse(`${year}-${month}-${day}T${time}Z`);
-  // how far amsterdam is ahead of utc at that moment, one or two hours
-  const amsterdam = new Date(asUtc).toLocaleString("sv", { timeZone: "Europe/Amsterdam" });
 
-  return asUtc - (Date.parse(`${amsterdam.replace(" ", "T")}Z`) - asUtc);
+  // the offset at the guess, not at `asUtc`: in the hour before the clocks change those two
+  // are on either side of the change
+  const guess = asUtc - amsterdamOffset(asUtc);
+  return asUtc - amsterdamOffset(guess);
 }
 
 const decodeEntities = (text: string) =>
   text.replaceAll("&amp;", "&").replaceAll("&lt;", "<").replaceAll("&gt;", ">");
 
-function parsePages(html: string) {
+export function parsePages(html: string) {
   const incidents = new Map<string, Incident>();
 
   for (const [, time = "", discipline = "", rawMessage = "", rest = ""] of html.matchAll(
