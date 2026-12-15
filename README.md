@@ -1,7 +1,19 @@
-# domwacht
+<p align="center">
+  <img src="public/favicon.svg" alt="" width="96" height="96">
+</p>
 
-a live operations picture of utrecht: public transport, emergency services, aircraft, rain and news
-on one map
+<h1 align="center">domwacht</h1>
+
+<p align="center">
+  a live operations picture of utrecht: public transport, emergency services, aircraft, rain and
+  news on one map
+</p>
+
+<p align="center">
+  <a href="https://domwacht.tijn.dev">domwacht.tijn.dev</a>
+</p>
+
+![the map of the province with buses, trains and p2000 pages, between the alarm list and the transit panel](docs/screenshot.webp)
 
 ## data sources
 
