@@ -25,7 +25,6 @@ export const lateAfter = 180;
 
 export const traumaColor = "#ff3b5c";
 export const trainColor = "#ffb02e";
-export const shipColor = "#5ad1ff";
 export const waterColor = "#5aa9ff";
 
 export const roadColors = {

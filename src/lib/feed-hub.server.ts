@@ -7,7 +7,6 @@ import { loadVehicles } from "#lib/ov.server";
 import { loadIncidents } from "#lib/p2000.server";
 import { loadParking } from "#lib/parking.server";
 import { loadRoadEvents } from "#lib/roads.server";
-// parked: ships. import { loadShips } from "#lib/ships.server";
 import { loadTrains } from "#lib/trains.server";
 import type { Incident, PastIncident } from "#lib/types";
 import { loadWarnings } from "#lib/warnings.server";
@@ -52,7 +51,6 @@ export class FeedHub extends DurableObject<Env> {
   #history = new Feed(5 * minute, async () => this.#readArchive());
   #news = new Feed(minute, loadNews);
   #aircraft = new Feed(10_000, loadAircraft);
-  // parked: ships. #ships = new Feed(30_000, loadShips);
   #weather = new Feed(5 * minute, loadWeather);
   #warnings = new Feed(10 * minute, loadWarnings);
   #roads = new Feed(2 * minute, loadRoadEvents);
@@ -133,11 +131,6 @@ export class FeedHub extends DurableObject<Env> {
   aircraft() {
     return this.#aircraft.read();
   }
-
-  // parked: ships
-  // ships() {
-  //   return this.#ships.read();
-  // }
 
   weather() {
     return this.#weather.read();

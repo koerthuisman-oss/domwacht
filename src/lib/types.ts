@@ -177,8 +177,6 @@ export interface WeatherWarning {
 export interface Energy {
   /** the price per kwh in euro, incl. tax, per hour of today */
   prices: Array<{ hour: number; price: number }>;
-  /** the share of sun and wind right now, from 0 to 1. `null` without an ned key */
-  renewables: { solar: number; wind: number } | null;
 }
 
 export interface Train {
@@ -192,17 +190,6 @@ export interface Train {
   heading: number;
   /** where it will be: on along its track at its speed, until the next position comes in */
   path: VehiclePath;
-}
-
-export interface Ship {
-  id: string;
-  name: string;
-  lon: number;
-  lat: number;
-  /** knots */
-  speed: number;
-  heading: number;
-  seenAt: number;
 }
 
 /** a p2000 page from the archive, for the heatmap and the day chart */

@@ -6,7 +6,6 @@ import type { Train, Vehicle, VehicleKind } from "#lib/types";
 interface TransitStatsProps {
   vehicles: Array<Vehicle>;
   trains: Array<Train>;
-  // parked: ships. ships: Array<Ship>;
 }
 
 export function TransitStats({ vehicles, trains }: TransitStatsProps) {
@@ -49,11 +48,6 @@ export function TransitStats({ vehicles, trains }: TransitStatsProps) {
           <span className="size-1.5 bg-amber" />
           trein <span className="text-text tabular-nums">{trains.length}</span>
         </li>
-        {/* parked: ships
-        <li className="flex items-center gap-1.5">
-          <span className="size-1.5 bg-rain" />
-          schip <span className="text-text tabular-nums">{ships.length}</span>
-        </li> */}
         {estimated > 0 && (
           <li className="flex items-center gap-1.5">
             <span className="size-1.5 ring-1 ring-dim" />

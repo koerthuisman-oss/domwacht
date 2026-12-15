@@ -5,9 +5,5 @@
 
 # ns trains: https://apiportal.ns.nl (virtual train api)
 NS_API_KEY=""
-# sun and wind in the power mix: https://ned.nl
-NED_API_KEY=""
-# ships: https://aisstream.io
-AISSTREAM_API_KEY=""
 # webcams: https://api.windy.com/keys
 WINDY_API_KEY=""

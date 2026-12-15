@@ -69,7 +69,7 @@ type SystemTab = (typeof systemTabs)[number];
 const sheetTabs = ["p2000", "ov", "weg", "weer", "stad", "nieuws"] as const;
 type SheetTab = (typeof sheetTabs)[number];
 
-const noEnergy: Energy = { prices: [], renewables: null };
+const noEnergy: Energy = { prices: [] };
 
 /** where a panel enters from and when, see `materialize` in style.css */
 const enter = (from: string, delay: number): CSSProperties => ({
@@ -90,7 +90,6 @@ function Dashboard() {
   const aircraft = usePoll(fetchAircraft, 10_000, initial.aircraft);
   const weather = usePoll(fetchWeather, 5 * minute, initial.weather);
   const trains = usePoll(fetchTrains, 20_000, pending([]));
-  // parked: ships. const ships = usePoll(fetchShips, 30_000, pending([]));
   const history = usePoll(fetchHistory, 5 * minute, pending([]));
   const warnings = usePoll(fetchWarnings, 10 * minute, pending([]));
   const roads = usePoll(fetchRoads, 2 * minute, pending([]));

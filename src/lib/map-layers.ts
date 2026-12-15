@@ -51,7 +51,6 @@ export const layerNames = [
   "trains",
   "incidents",
   "aircraft",
-  // parked: ships. "ships",
   "roads",
   "air",
   "parking",
@@ -71,7 +70,6 @@ export const layerGroups = {
   trains: ["trains"],
   incidents: ["incident-pulse", "incidents", "incident-selected"],
   aircraft: ["aircraft"],
-  // parked: ships. ships: ["ships"],
   roads: ["roads"],
   air: ["air"],
   parking: ["parking", "parking-labels"],
@@ -252,17 +250,6 @@ export const aircraftPoints = (aircraft: Array<Aircraft>) =>
         .join(" · "),
     }),
   );
-
-// parked: ships
-// export const shipPoints = (ships: Array<Ship>) =>
-//   points(
-//     ships,
-//     (ship) => ship,
-//     (ship) => ({
-//       heading: ship.heading,
-//       label: `${ship.name} · ${ship.speed.toFixed(1)} kn`,
-//     }),
-//   );
 
 export const roadPoints = (events: Array<RoadEvent>) =>
   points(
@@ -735,7 +722,6 @@ export function addLayers(map: MapLibre) {
     "trains",
     "incidents",
     "aircraft",
-    // parked: ships. "ships",
     "roads",
     "air",
     "parking",
@@ -899,21 +885,6 @@ export function addLayers(map: MapLibre) {
     },
     paint: { "text-color": darkText },
   });
-
-  // parked: ships
-  // map.addLayer({
-  //   id: "ships",
-  //   type: "symbol",
-  //   source: "ships",
-  //   layout: {
-  //     "icon-image": "plane",
-  //     "icon-size": 0.45,
-  //     "icon-rotate": ["get", "heading"],
-  //     "icon-rotation-alignment": "map",
-  //     "icon-allow-overlap": true,
-  //   },
-  //   paint: { "icon-color": shipColor },
-  // });
 
   map.addLayer({
     id: "incident-pulse",

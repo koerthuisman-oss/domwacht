@@ -10,7 +10,6 @@ const allOn: Record<LayerName, boolean> = {
   trains: true,
   incidents: true,
   aircraft: true,
-  // parked: ships. ships: true,
   roads: true,
   air: true,
   parking: true,

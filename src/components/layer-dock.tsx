@@ -10,7 +10,6 @@ const layers = {
   trains: { label: "trein", color: "#ffb02e" },
   incidents: { label: "p2000", color: "#ff3b5c" },
   aircraft: { label: "vlucht", color: "#c4f542" },
-  // parked: ships. ships: { label: "schip", color: "#5ad1ff" },
   roads: { label: "weg", color: "#ff7a45" },
   air: { label: "lucht", color: "#ffd54f" },
   parking: { label: "park", color: "#7dff7a" },

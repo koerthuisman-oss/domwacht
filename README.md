@@ -44,12 +44,6 @@ with a free key, see `.dev.vars.example`:
   click shows the latest image, linked to its page on windy. the free tier's image links run out
   after 10 minutes, so the feed refreshes every 4
 
-parked, built but switched off (`grep -rn "parked:" src` finds every spot):
-
-- ships, from [aisstream](https://aisstream.io) (`AISSTREAM_API_KEY`)
-- wind: the share of sun and wind in the power mix, from [ned](https://ned.nl) (`NED_API_KEY`).
-  untested, as there was no key yet
-
 ## stack
 
 react (on redact), tanstack start, maplibre, tailwindcss and vite+, on cloudflare workers

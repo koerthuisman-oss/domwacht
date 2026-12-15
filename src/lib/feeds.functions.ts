@@ -45,11 +45,6 @@ export const fetchAircraft = createServerFn().handler((): Promise<Snapshot<Array
   feedHub().aircraft(),
 );
 
-// parked: ships
-// export const fetchShips = createServerFn().handler((): Promise<Snapshot<Array<Ship>>> =>
-//   feedHub().ships(),
-// );
-
 export const fetchWeather = createServerFn().handler((): Promise<Snapshot<Weather | null>> =>
   feedHub().weather(),
 );

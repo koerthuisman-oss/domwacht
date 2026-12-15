@@ -101,12 +101,6 @@ export function EnvironmentReadout({
             current={energy.prices.findIndex((price) => price.hour === hour)}
             format={(value) => euro.format(value)}
           />
-          {energy.renewables && (
-            <p className="mt-2 text-dim">
-              nu {Math.round(energy.renewables.wind * 100)}% wind en{" "}
-              {Math.round(energy.renewables.solar * 100)}% zon in de mix
-            </p>
-          )}
         </Section>
       )}
     </div>
