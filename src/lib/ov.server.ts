@@ -30,13 +30,88 @@ const shapes = v.parse(
   shapesJson,
 );
 
+/**
+ * a grid over the points of shapes, to find the nearest point within a few hundred meters
+ * without measuring to every point. a cell is at least 200 m wide in the netherlands, so the
+ * nine cells around a place hold every point within 200 m of it
+ */
+class Grid {
+  static readonly #latStep = 0.002;
+  static readonly #lonStep = 0.004;
+  readonly #cells = new Map<string, Array<{ line: number; index: number; point: LonLat }>>();
+
+  constructor(lines: Array<Array<LonLat>>) {
+    for (const [line, points] of lines.entries()) {
+      for (const [index, point] of points.entries()) {
+        const key = Grid.#key(Grid.#row(point.lat), Grid.#column(point.lon));
+        const cell = this.#cells.get(key) ?? [];
+        cell.push({ line, index, point });
+        this.#cells.set(key, cell);
+      }
+    }
+  }
+
+  static #row = (lat: number) => Math.floor(lat / Grid.#latStep);
+  static #column = (lon: number) => Math.floor(lon / Grid.#lonStep);
+  static #key = (row: number, column: number) => `${row}:${column}`;
+
+  /**
+   * the nearest point within `radius` meters of `place`, at most 200. of points as near, the one
+   * of the first line, then the first on it. `undefined` when there is none
+   */
+  nearest(place: LonLat, radius: number) {
+    const row = Grid.#row(place.lat);
+    const column = Grid.#column(place.lon);
+    let best: { line: number; index: number; away: number } | undefined;
+
+    for (let r = row - 1; r <= row + 1; r++) {
+      for (let c = column - 1; c <= column + 1; c++) {
+        for (const { line, index, point } of this.#cells.get(Grid.#key(r, c)) ?? []) {
+          const away = distance(place, point);
+
+          if (
+            away <= radius &&
+            (!best ||
+              away < best.away ||
+              (away === best.away &&
+                (line < best.line || (line === best.line && index < best.index))))
+          ) {
+            best = { line, index, away };
+          }
+        }
+      }
+    }
+
+    return best;
+  }
+}
+
 /** a stop further than this from its route's shape means the shape is of another variant */
 const maxOffShape = 150;
+
+/** the shapes as places, with their grid, made the first time a route needs its shape */
+const shapeGrids = new Map<string, { points: Array<LonLat>; grid: Grid }>();
+
+function shapeOf(key: string) {
+  const known = shapeGrids.get(key);
+  const shape = shapes[key];
+
+  if (known || !shape) {
+    return known;
+  }
+
+  const points = shape.map(([lon, lat]) => ({ lon, lat }));
+  const made = { points, grid: new Grid([points]) };
+  shapeGrids.set(key, made);
+  return made;
+}
 
 /** the tracks in the region: the shapes of the train routes (gtfs route type 2) */
 const rails = Object.entries(shapes)
   .filter(([key]) => routes[key.split(":")[0] ?? ""]?.[1] === 2)
   .map(([, shape]) => shape.map(([lon, lat]) => ({ lon, lat })));
+
+const railGrid = new Grid(rails);
 
 /** a train further than this from every track gets a straight path */
 const maxOffRails = 200;
@@ -69,40 +144,25 @@ function describeRoute(routeId: string | null | undefined) {
  * the points of the route's shape between two places on it, so a vehicle follows the road
  * instead of cutting across. none when the route has no shape or the places aren't on it
  */
-function viaShape(
+export function viaShape(
   routeId: string | null | undefined,
   direction: number | null | undefined,
   from: LonLat,
   to: LonLat,
 ) {
-  const shape = shapes[`${routeId ?? ""}:${direction ?? 0}`];
+  const shape = shapeOf(`${routeId ?? ""}:${direction ?? 0}`);
   if (!shape) {
     return [];
   }
 
-  const points = shape.map(([lon, lat]) => ({ lon, lat }));
-  const nearest = (place: LonLat) => {
-    let best = { index: -1, away: Infinity };
+  const start = shape.grid.nearest(from, maxOffShape);
+  const end = shape.grid.nearest(to, maxOffShape);
 
-    for (const [index, point] of points.entries()) {
-      const away = distance(place, point);
-
-      if (away < best.away) {
-        best = { index, away };
-      }
-    }
-
-    return best;
-  };
-
-  const start = nearest(from);
-  const end = nearest(to);
-
-  if (start.away > maxOffShape || end.away > maxOffShape || start.index >= end.index) {
+  if (!start || !end || start.index >= end.index) {
     return [];
   }
 
-  return points.slice(start.index + 1, end.index);
+  return shape.points.slice(start.index + 1, end.index);
 }
 
 /**
@@ -110,27 +170,22 @@ function viaShape(
  * nearest track, or in a straight line when no track is near
  */
 export function railPath(from: LonLat, heading: number, meters: number) {
-  let best = { rail: rails[0] ?? [], index: -1, away: Infinity };
+  const nearest = railGrid.nearest(from, maxOffRails);
+  const rail = rails[nearest?.line ?? -1];
 
-  for (const rail of rails) {
-    for (const [index, point] of rail.entries()) {
-      const away = distance(from, point);
-
-      if (away < best.away) {
-        best = { rail, index, away };
-      }
-    }
-  }
-
-  const { rail, index } = best;
-
-  if (best.away > maxOffRails) {
+  if (!nearest || !rail) {
     return { via: [], to: offset(from, heading, meters) };
   }
 
-  // the way along the track that matches the train's heading
+  const { index } = nearest;
+
+  // the way along the track that matches the train's heading. at the end of the track, a train
+  // that heads off it stays there instead of turning back
   const ahead = rail[index + 1];
-  const forward = ahead ? headingDifference(bearing(from, ahead), heading) < 90 : false;
+  const behind = rail[index - 1];
+  const forward = ahead
+    ? headingDifference(bearing(from, ahead), heading) < 90
+    : !behind || headingDifference(bearing(from, behind), heading) >= 90;
   const step = forward ? 1 : -1;
 
   const via: Array<LonLat> = [];
@@ -173,19 +228,27 @@ async function readFeed(name: "vehiclePositions" | "tripUpdates") {
 
 /** gtfs times are in seconds, as a number or a protobuf long */
 function toMs(seconds: gtfs.IFeedHeader["timestamp"]) {
-  return seconds === null || seconds === undefined ? null : Number(seconds) * 1000;
+  if (seconds === null || seconds === undefined) {
+    return null;
+  }
+
+  // Number() of a long writes it out as text and reads that back, slowly
+  return (typeof seconds === "number" ? seconds : seconds.toNumber()) * 1000;
 }
 
 /** the stops of a trip in the region that it doesn't skip, with their expected times */
 function stopTimes(update: gtfs.ITripUpdate) {
   return (update.stopTimeUpdate ?? []).flatMap((stop): Array<StopTime> => {
+    // most stops of the country are outside the region, so those are left out first
     const [lon, lat] = stops[stop.stopId ?? ""] ?? [];
+    if (lon === undefined || lat === undefined) {
+      return [];
+    }
+
     const arriveAt = toMs(stop.arrival?.time) ?? toMs(stop.departure?.time);
     const departAt = toMs(stop.departure?.time) ?? arriveAt;
 
     if (
-      lon === undefined ||
-      lat === undefined ||
       arriveAt === null ||
       departAt === null ||
       stop.scheduleRelationship === ScheduleRelationship.SKIPPED
