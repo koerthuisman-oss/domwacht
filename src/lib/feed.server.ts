@@ -39,7 +39,10 @@ export class Feed<T> {
   async #refresh() {
     try {
       this.#snapshot = { data: await this.#load(), updatedAt: Date.now(), failing: false };
-    } catch {
+    } catch (error) {
+      // the panel only shows that the link is lost, the log says why
+      console.warn("a feed failed to refresh", error);
+
       if (this.#snapshot) {
         this.#snapshot = { ...this.#snapshot, failing: true };
       }
