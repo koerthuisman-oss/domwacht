@@ -37,8 +37,9 @@ function along({ from, via, to }: VehiclePath, point: LonLat) {
     const end = line[index]!;
     const leg = distance(start, end);
 
-    // a straight line between two coordinates is within a meter of the great circle here
-    if (distance(start, point) + distance(point, end) - leg < 1) {
+    // positionAt goes straight between the coordinates, which bends away from the great circle
+    // as a leg gets longer: about a meter on a leg of 85 km, the longest this test makes
+    if (distance(start, point) + distance(point, end) - leg < 1 + leg / 10_000) {
       at.push(before + distance(start, point));
     }
 

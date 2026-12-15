@@ -20,8 +20,9 @@ test("distance is a metric: zero to itself, symmetric, not negative, at most hal
 
 test("distance keeps the triangle inequality", () => {
   fc.assert(
+    // a meter of slack: near the antipode asin is close to 1, and loses about a centimeter
     fc.property(anyPlace(), anyPlace(), anyPlace(), (a, b, c) => {
-      expect(distance(a, c)).toBeLessThanOrEqual(distance(a, b) + distance(b, c) + 1e-6);
+      expect(distance(a, c)).toBeLessThanOrEqual(distance(a, b) + distance(b, c) + 1);
     }),
   );
 });
