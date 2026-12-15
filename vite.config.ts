@@ -74,6 +74,12 @@ export default defineConfig({
         rules: { "no-console": "off" },
       },
       {
+        // a property often holds only for some of the generated values, and the steps of a
+        // model test run one after the other
+        files: ["test/**"],
+        rules: { "vitest/no-conditional-expect": "off", "no-await-in-loop": "off" },
+      },
+      {
         files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
         jsPlugins: ["eslint-plugin-better-tailwindcss"],
         plugins: ["react"],

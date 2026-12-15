@@ -56,6 +56,9 @@ pnpm dev
 ```
 
 - `pnpm check` checks the formatting, lint and types
+- `pnpm test` runs the property tests in `test/`. fast-check tries hundreds of generated inputs
+  against each invariant, such as "a vehicle never goes back along its path" or "a dutch time reads
+  back as the moment it was", and shrinks a failure to its smallest case
 - `pnpm build` builds for production
 - `pnpm preview` runs the production build in workerd
 - `pnpm gtfs` regenerates `src/lib/ov-routes.gen.json`, `ov-stops.gen.json` and
