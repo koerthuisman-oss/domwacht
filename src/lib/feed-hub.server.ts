@@ -39,7 +39,8 @@ const pastIncident = v.object({
  * it also keeps an archive of the p2000 pages in its sqlite storage
  */
 export class FeedHub extends DurableObject<Env> {
-  #vehicles = new Feed(15_000, loadVehicles);
+  // ovapi writes its feeds once a minute and rate limits, so twice a minute is enough
+  #vehicles = new Feed(30_000, loadVehicles);
   #trains = new Feed(20_000, loadTrains);
 
   #incidents = new Feed(20_000, async () => {

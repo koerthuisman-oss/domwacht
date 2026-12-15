@@ -4,12 +4,12 @@ import { fetchOk } from "#lib/upstream.server";
 // oxlint-disable-next-line import/no-namespace
 import * as v from "valibot";
 
-// adsb.lol shares what volunteers' ads-b receivers hear, without a key. the radius is in nautical
-// miles
+// adsb.fi shares what volunteers' ads-b receivers hear, without a key, for non-commercial use at
+// up to one request a second. adsb.lol allows 500 a day. the radius is in nautical miles
 const radius = 30;
 
 const adsbResponse = v.object({
-  ac: v.array(
+  aircraft: v.array(
     v.object({
       hex: v.string(),
       flight: v.optional(v.string()),
@@ -31,10 +31,12 @@ const callsignOf = (plane: { flight?: string | undefined; hex: string }) =>
 /** the aircraft around the city. a trauma helicopter is one whose callsign starts with LIFE */
 export async function loadAircraft(): Promise<Array<Aircraft>> {
   const [lon, lat] = center;
-  const response = await fetchOk(`https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`);
-  const { ac } = v.parse(adsbResponse, await response.json());
+  const response = await fetchOk(
+    `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${radius}`,
+  );
+  const { aircraft } = v.parse(adsbResponse, await response.json());
 
-  return ac.flatMap((plane) =>
+  return aircraft.flatMap((plane) =>
     // category c is for vehicles and obstacles on the ground, like airport cars
     plane.lat === undefined || plane.lon === undefined || plane.category?.startsWith("C")
       ? []

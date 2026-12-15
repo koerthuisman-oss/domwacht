@@ -1,7 +1,7 @@
 import { bearing, distance, headingDifference, offset } from "#lib/geo";
 import { inRegion } from "#lib/region";
 import type { LonLat, Vehicle, VehicleKind, VehiclePath } from "#lib/types";
-import { fetchOk } from "#lib/upstream.server";
+import { fetchChanged } from "#lib/upstream.server";
 import realtime from "gtfs-realtime-bindings";
 import type { transit_realtime as gtfs } from "gtfs-realtime-bindings";
 // oxlint-disable-next-line import/no-namespace
@@ -221,9 +221,25 @@ export function railPath(from: LonLat, heading: number, meters: number) {
   return { via, to: at };
 }
 
+/** the last version of each realtime feed, by its etag. ovapi writes them once a minute */
+const latestFeeds = new Map<string, { etag: string; feed: gtfs.FeedMessage }>();
+
 async function readFeed(name: "vehiclePositions" | "tripUpdates") {
-  const response = await fetchOk(`https://gtfs.ovapi.nl/nl/${name}.pb`);
-  return FeedMessage.decode(new Uint8Array(await response.arrayBuffer()));
+  const known = latestFeeds.get(name);
+  const response = await fetchChanged(`https://gtfs.ovapi.nl/nl/${name}.pb`, known?.etag);
+
+  if (!response) {
+    return known?.feed ?? FeedMessage.create();
+  }
+
+  const feed = FeedMessage.decode(new Uint8Array(await response.arrayBuffer()));
+  const etag = response.headers.get("etag");
+
+  if (etag) {
+    latestFeeds.set(name, { etag, feed });
+  }
+
+  return feed;
 }
 
 /** gtfs times are in seconds, as a number or a protobuf long */
