@@ -5,24 +5,30 @@ import type { CSSProperties, ReactNode } from "react";
 
 interface TopBarProps {
   threeD: boolean;
+  /** the address search, beside the name on a wide screen, under it on a phone */
+  search?: ReactNode;
   toggle: () => void;
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
 }
 
-export function TopBar({ threeD, toggle, className, style, children }: TopBarProps) {
+export function TopBar({ threeD, search, toggle, className, style, children }: TopBarProps) {
   const now = useNow();
 
   return (
     <header
-      className={cn("flex items-center gap-x-2 glass px-3 py-2.5 lg:gap-x-6 lg:px-4", className)}
+      className={cn(
+        "flex flex-wrap items-center gap-2 glass px-3 py-2.5 lg:flex-nowrap lg:gap-x-6 lg:px-4",
+        className,
+      )}
       style={style}
     >
       <div className="leading-none">
         <h1 className="text-sm font-medium tracking-[0.28em] text-glow uppercase glow">domwacht</h1>
         <p className="mt-1 label">utrecht · operationeel beeld</p>
       </div>
+      {search && <div className="order-last w-full lg:order-0 lg:w-60 lg:shrink-0">{search}</div>}
       <div className="flex flex-1 items-center gap-x-6">{children}</div>
       <button
         type="button"

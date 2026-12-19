@@ -276,3 +276,15 @@ body::after {
 .maplibregl-popup-close-button {
   @apply hidden;
 }
+
+/* the searched address: a crosshair in the accent color, ringed once as it lands */
+.search-pin {
+  @apply pointer-events-none size-4 rounded-full border-2 border-glow bg-glow/25;
+  box-shadow: 0 0 12px var(--color-glow);
+
+  &::after {
+    @apply absolute inset-0 rounded-full border border-glow;
+    content: "";
+    animation: var(--animate-ping-once);
+  }
+}
