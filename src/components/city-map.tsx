@@ -1,3 +1,4 @@
+import type { ModelStatus } from "#lib/utrecht-3d";
 import { useNow } from "#hooks/use-now";
 import {
   addImages,
@@ -30,6 +31,7 @@ import {
   setBasemapLines,
   webcamPoints,
 } from "#lib/map-layers";
+import { orbitCamera } from "#lib/orbit";
 import { panWithTrackpad } from "#lib/trackpad";
 import type { LayerName, TrafficShape, WebcamProperties } from "#lib/map-layers";
 import { center } from "#lib/region";
@@ -50,7 +52,29 @@ import { cn } from "cn";
 import type { GeoJSONSource, Map as MapLibre, Popup } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 
+// Keep the tip of the tower below the controls, including on short screens.
+function frameDom(map: MapLibre) {
+  const height = map.getContainer().clientHeight;
+  const padding = map.getPadding();
+  const available = Math.max(220, height - (padding.top ?? 0) - (padding.bottom ?? 0));
+  map.flyTo({
+    center: [5.12132, 52.09065],
+    zoom: Math.min(16.55, 16.55 + Math.log2(available / 650)),
+    pitch: 55,
+    bearing: -18,
+    duration: 1000,
+  });
+}
+
+const statusText = {
+  loading: "3D laden…",
+  ready: "Robau ↗",
+  outside: "Buiten 3D-gebied",
+  error: "3D niet beschikbaar",
+};
+
 interface CityMapProps {
+  threeD: boolean;
   vehicles: Array<Vehicle>;
   trains: Array<Train>;
   incidents: Array<Incident>;
@@ -116,6 +140,7 @@ function webcamPopup({ label, image, width, height, url }: WebcamProperties) {
 }
 
 export function CityMap({
+  threeD,
   vehicles,
   trains,
   incidents,
@@ -135,12 +160,15 @@ export function CityMap({
   className,
 }: CityMapProps) {
   const container = useRef<HTMLDivElement>(null);
+  const activeMap = useRef<MapLibre | null>(null);
   const readout = useRef<HTMLDivElement>(null);
   const onSelect = useRef(onSelectIncident);
   /** the province's bounds, to open on. `null` once the map has opened on them */
   const openOn = useRef<[number, number, number, number] | null>(null);
   /** where the motorway stretches are, loaded with the map */
   const trafficShape = useRef<TrafficShape | null>(null);
+  const [orbit, setOrbit] = useState(true);
+  const [modelStatus, setModelStatus] = useState<ModelStatus>("loading");
   const [map, setMap] = useState<MapLibre>();
   const now = useNow();
 
@@ -194,6 +222,7 @@ export function CityMap({
       });
 
       created = instance;
+      activeMap.current = instance;
       stopTrackpad = panWithTrackpad(instance, container.current);
 
       // the icons are drawn first, the layers that use them come after
@@ -282,6 +311,7 @@ export function CityMap({
       cancelled = true;
       stopTrackpad?.();
       clearInterval(radarTimer);
+      activeMap.current = null;
       created?.remove();
     };
   }, []);
@@ -404,6 +434,66 @@ export function CityMap({
     }
   }, [map, layout]);
 
+  useEffect(() => {
+    if (!map || !threeD) {
+      return undefined;
+    }
+    const previous = {
+      center: map.getCenter(),
+      zoom: map.getZoom(),
+      pitch: map.getPitch(),
+      bearing: map.getBearing(),
+    };
+    let cancelled = false;
+    frameDom(map);
+    // Keep live markers visible. Reveal individual points of interest
+    // and their names as the camera moves closer to street level.
+    map.setLayerZoomRange("poi-dots", 17.5, 24);
+    map.setLayerZoomRange("poi-labels", 18, 24);
+    map.setPaintProperty("poi-labels", "text-halo-color", "#031013");
+    map.setPaintProperty("poi-labels", "text-halo-width", 1.3);
+    async function addBuildings(instance: MapLibre) {
+      try {
+        const { buildings } = await import("#lib/utrecht-3d");
+        if (!cancelled) {
+          instance.addLayer(buildings(instance, setModelStatus), "traffic");
+        }
+      } catch {
+        if (!cancelled) {
+          setModelStatus("error");
+        }
+      }
+    }
+    void addBuildings(map);
+    return () => {
+      cancelled = true;
+      if (activeMap.current === map) {
+        if (map.getLayer("utrecht-3d")) {
+          map.removeLayer("utrecht-3d");
+        }
+        map.setLayerZoomRange("poi-dots", 14, 24);
+        map.setLayerZoomRange("poi-labels", 16, 24);
+        map.setPaintProperty("poi-labels", "text-halo-color", undefined);
+        map.setPaintProperty("poi-labels", "text-halo-width", undefined);
+        setOrbit(true);
+        setModelStatus("loading");
+        map.easeTo({ ...previous, duration: 600 });
+      }
+    };
+  }, [map, threeD]);
+
+  useEffect(() => {
+    if (!map || !threeD || !orbit) {
+      return undefined;
+    }
+    const stop = orbitCamera(map);
+    return () => {
+      if (activeMap.current === map) {
+        stop();
+      }
+    };
+  }, [map, threeD, orbit]);
+
   // maplibre's fly is interruptible: a new one, or a drag, takes over from where it is
   useEffect(() => {
     if (map && focus) {
@@ -420,9 +510,84 @@ export function CityMap({
         className="size-full opacity-0 transition-opacity duration-700 ease-out data-ready:opacity-100"
       />
 
+      {threeD && map && (
+        <fieldset
+          aria-label="3D-weergave"
+          className="absolute top-20 left-1/2 flex -translate-x-1/2 items-center gap-1 glass p-1 text-text shadow-lg"
+        >
+          <button
+            type="button"
+            aria-pressed={orbit}
+            aria-label="Slepen om te draaien"
+            title={
+              orbit
+                ? "Sleep om te draaien en kantelen · klik om te verschuiven"
+                : "Sleep om te verschuiven · klik om te draaien"
+            }
+            onClick={() => setOrbit((value) => !value)}
+            className="h-8 cursor-pointer px-2 label text-text hover:bg-white/10 aria-pressed:bg-glow/15 aria-pressed:text-glow"
+          >
+            {orbit ? "Draai" : "Schuif"}
+          </button>
+          <button
+            type="button"
+            aria-label="Draai links"
+            title="Draai links"
+            className="size-8 cursor-pointer text-lg hover:bg-white/10 hover:text-glow"
+            onClick={() => map.rotateTo(map.getBearing() - 30, { duration: 350 })}
+          >
+            ↶
+          </button>
+          <button
+            type="button"
+            title="Terug naar de Domtoren"
+            onClick={() => {
+              setOrbit(true);
+              frameDom(map);
+            }}
+            className="flex h-8 cursor-pointer items-center gap-1.5 px-2 label text-glow hover:bg-white/10"
+          >
+            <svg
+              aria-hidden="true"
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <circle cx="8" cy="8" r="5" />
+              <path d="M8 0v4m0 8v4M0 8h4m8 0h4" />
+            </svg>
+            Dom
+          </button>
+          <button
+            type="button"
+            aria-label="Draai rechts"
+            title="Draai rechts"
+            className="size-8 cursor-pointer text-lg hover:bg-white/10 hover:text-glow"
+            onClick={() => map.rotateTo(map.getBearing() + 30, { duration: 350 })}
+          >
+            ↷
+          </button>
+          <a
+            className="border-l border-white/20 px-2 text-[10px] whitespace-nowrap text-text hover:text-glow"
+            href="/utrecht/credits.txt"
+            target="_blank"
+            rel="noreferrer"
+            title="Utrecht 3D · Robau en databronnen"
+          >
+            <span aria-live="polite">{statusText[modelStatus]}</span>
+          </a>
+        </fieldset>
+      )}
       <div
+        hidden={threeD}
         ref={readout}
-        className="pointer-events-none absolute top-20 left-1/2 hidden -translate-x-1/2 label tabular-nums pointer-fine:block"
+        className={cn(
+          "pointer-events-none absolute top-20 left-1/2 hidden -translate-x-1/2 label tabular-nums",
+          !threeD && "pointer-fine:block",
+        )}
       >
         awaiting fix
       </div>

@@ -81,6 +81,7 @@ const enter = (from: string, delay: number): CSSProperties => ({
 const minute = 60_000;
 
 function Dashboard() {
+  const [threeD, setThreeD] = useState(false);
   const initial = Route.useLoaderData();
   const isDesktop = useMediaQuery("(min-width: 64rem)");
   const now = useNow();
@@ -223,6 +224,7 @@ function Dashboard() {
   return (
     <div className="relative h-dvh overflow-clip">
       <CityMap
+        threeD={threeD}
         vehicles={vehicles.data}
         trains={trains.data}
         incidents={incidents.data}
@@ -243,6 +245,8 @@ function Dashboard() {
       />
 
       <TopBar
+        threeD={threeD}
+        toggle={() => setThreeD((value) => !value)}
         className="absolute inset-x-2 top-2 materialize lg:inset-x-3 lg:top-3"
         // the lead: first, and from the edge it lives on
         style={enter("translateY(-8px)", 0)}

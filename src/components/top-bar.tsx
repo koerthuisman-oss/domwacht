@@ -4,21 +4,49 @@ import { cn } from "cn";
 import type { CSSProperties, ReactNode } from "react";
 
 interface TopBarProps {
+  threeD: boolean;
+  toggle: () => void;
   className?: string;
   style?: CSSProperties;
   children?: ReactNode;
 }
 
-export function TopBar({ className, style, children }: TopBarProps) {
+export function TopBar({ threeD, toggle, className, style, children }: TopBarProps) {
   const now = useNow();
 
   return (
-    <header className={cn("flex items-center gap-x-6 glass px-4 py-2.5", className)} style={style}>
+    <header
+      className={cn("flex items-center gap-x-2 glass px-3 py-2.5 lg:gap-x-6 lg:px-4", className)}
+      style={style}
+    >
       <div className="leading-none">
         <h1 className="text-sm font-medium tracking-[0.28em] text-glow uppercase glow">domwacht</h1>
         <p className="mt-1 label">utrecht · operationeel beeld</p>
       </div>
       <div className="flex flex-1 items-center gap-x-6">{children}</div>
+      <button
+        type="button"
+        onClick={toggle}
+        aria-pressed={threeD}
+        aria-label="3D-kaart Utrecht"
+        title={threeD ? "Terug naar de 2D-kaart" : "Verken Utrecht in 3D"}
+        className="flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-glow/40 px-2 text-xs font-medium text-glow transition-colors hover:bg-glow/10 aria-pressed:bg-glow aria-pressed:text-void"
+      >
+        <svg
+          aria-hidden="true"
+          className="hidden sm:block"
+          width="15"
+          height="15"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeLinejoin="round"
+          strokeWidth="1.4"
+        >
+          <path d="m8 1 6 3.5v7L8 15l-6-3.5v-7L8 1ZM2 4.5 8 8l6-3.5M8 8v7" />
+        </svg>
+        3D
+      </button>
       <time className="text-base font-medium tracking-tight text-amber tabular-nums glow">
         {formatClock(now)}
       </time>

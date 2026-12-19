@@ -1,0 +1,15 @@
+Utrecht 3D — Robau
+https://utrecht3d.robau.nl/
+
+Buildings: 3DBAG (TU Delft 3D geoinformation / 3DGI), CC BY 4.0
+Aerial imagery: Beeldmateriaal Nederland via PDOK, CC BY 4.0
+Elevation: AHN via PDOK, CC0
+Street photos: Panoramax contributors, CC BY-SA 4.0
+Water, bridges: BGT via PDOK, CC0
+Trees: Gemeente Utrecht Bomenkaart, CC BY 4.0
+Stoops, entrance stairs, canopies: Gemeente Utrecht open data (BGT gebouwinstallatie), CC BY-SA 4.0
+Facade styles Leidsche Rijn / Croeselaan: Gemeente Utrecht (SP Het Zand 2011, COU welstand minutes 2015-2026, SP Leeuwesteyn 2016 / Typisch Leeuwesteyn 2022, Masterplan + SPs Leidsche Rijn Centrum 2006-2015, Beeldkwaliteitsplan Beurskwartier 2023); photos Het Utrechts Archief, CC BY 4.0; Galaxy Tower / WonderWoods colours: Wikimedia Commons photos by Choinowski, CC BY-SA 4.0
+Underground electricity cables and gas mains: Stedin 2026 (Stedin open data)
+
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by-sa/4.0/
