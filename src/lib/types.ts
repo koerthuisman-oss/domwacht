@@ -39,6 +39,13 @@ export interface Place {
   precision: "street" | "town";
 }
 
+/** a result of the address search: an address, a street or a town in the province */
+export interface Address extends LonLat {
+  id: string;
+  name: string;
+  kind: "adres" | "weg" | "woonplaats";
+}
+
 export interface Incident {
   id: string;
   /** when the page went out, in ms since the epoch */

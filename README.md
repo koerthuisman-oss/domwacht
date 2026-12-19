@@ -24,7 +24,8 @@ without a key:
   every vehicle glides along its route's shape between polls
 - [p2000-online.net](https://www.p2000-online.net): decoded p2000 pages of veiligheidsregio utrecht,
   archived in the durable object for the heatmap and the day chart
-- [pdok locatieserver](https://www.pdok.nl): geocoding of the p2000 messages
+- [pdok locatieserver](https://www.pdok.nl): geocoding of the p2000 messages, and the address
+  search in the top bar, which flies to an address, street or town in the province and marks it
 - [pdok luchtfoto](https://www.pdok.nl): this year's
   aerial photo of the netherlands, under the data when the "foto" layer is on
 - [adsb.lol](https://adsb.lol): aircraft, with helicopters and trauma helicopters (callsign LIFE…)

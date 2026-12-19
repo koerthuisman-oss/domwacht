@@ -1,4 +1,7 @@
+import { LocationButton } from "#components/location-button";
+import { AddressSearch } from "#components/address-search";
 import { CityMap } from "#components/city-map";
+import type { Focus } from "#components/city-map";
 import { CityReadout } from "#components/city-readout";
 import { EnvironmentReadout } from "#components/environment-readout";
 import { FeedStatus } from "#components/feed-status";
@@ -34,12 +37,12 @@ import {
 } from "#lib/feeds.functions";
 import { visibleLayersAtom } from "#lib/visible-layers";
 import { layerNames } from "#lib/map-layers";
-import type { Energy, Incident, LonLat, Snapshot } from "#lib/types";
+import type { Address, Energy, Incident, LonLat, Snapshot } from "#lib/types";
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
 import type { CSSProperties, ReactNode } from "react";
 import { useAtom } from "jotai";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 /** a feed that couldn't load */
 const offline = <T,>(data: T): Snapshot<T> => ({ data, updatedAt: 0, failing: true });
@@ -109,7 +112,10 @@ function Dashboard() {
   const [initialNewsIds] = useState(() => new Set(initial.news.data.map((item) => item.id)));
 
   const [visible, setVisible] = useAtom(visibleLayersAtom);
-  const [focus, setFocus] = useState<LonLat | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
+  const [position, setPosition] = useState<LonLat | null>(null);
+  const centerPosition = useCallback((point: LonLat) => setFocus({ ...point, zoom: 17 }), []);
+  const [pin, setPin] = useState<LonLat | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [systemTab, setSystemTab] = useState<SystemTab>("ov");
   const [sheetTab, setSheetTab] = useState<SheetTab>("p2000");
@@ -165,6 +171,17 @@ function Dashboard() {
   }
 
   const flyTo = (place: LonLat) => setFocus({ lon: place.lon, lat: place.lat });
+
+  // an address is a front door, a street a few blocks, a town the whole of it
+  const searchZoom = { adres: 18, weg: 16.5, woonplaats: 13 } satisfies Record<
+    Address["kind"],
+    number
+  >;
+
+  function showAddress(address: Address) {
+    setFocus({ lon: address.lon, lat: address.lat, zoom: searchZoom[address.kind] });
+    setPin({ lon: address.lon, lat: address.lat });
+  }
 
   const views = {
     p2000: (
@@ -238,6 +255,8 @@ function Dashboard() {
         webcams={webcams.data}
         visible={visible}
         focus={focus}
+        pin={pin}
+        position={position}
         selectedId={selectedId}
         onSelectIncident={pickOnMap}
         layout={isDesktop ? "desktop" : "mobile"}
@@ -246,12 +265,23 @@ function Dashboard() {
 
       <TopBar
         threeD={threeD}
+        search={
+          <div className="flex items-center gap-1.5">
+            <AddressSearch
+              className="min-w-0 flex-1"
+              onSelect={showAddress}
+              onClear={() => setPin(null)}
+            />
+            <LocationButton onPosition={setPosition} onCenter={centerPosition} />
+          </div>
+        }
         toggle={() => setThreeD((value) => !value)}
-        className="absolute inset-x-2 top-2 materialize lg:inset-x-3 lg:top-3"
+        // above the panels, so the search results open over them
+        className="absolute inset-x-2 top-2 z-10 materialize lg:inset-x-3 lg:top-3"
         // the lead: first, and from the edge it lives on
         style={enter("translateY(-8px)", 0)}
       >
-        <div className="hidden items-center gap-x-6 lg:flex">
+        <div className="hidden items-center gap-x-6 xl:flex">
           <Counter label="ov onderweg" value={vehicles.data.length} />
           <Counter label="zonder gps" value={estimated} />
           <Counter label="p2000" value={incidents.data.length} />
