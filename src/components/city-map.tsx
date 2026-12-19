@@ -49,7 +49,7 @@ import type {
   Webcam,
 } from "#lib/types";
 import { cn } from "cn";
-import type { GeoJSONSource, Map as MapLibre, Popup } from "maplibre-gl";
+import type { GeoJSONSource, Map as MapLibre, Marker, Popup } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 
 // Keep the tip of the tower below the controls, including on short screens.
@@ -73,6 +73,11 @@ const statusText = {
   error: "3D niet beschikbaar",
 };
 
+/** a place to fly to. without a zoom, close enough to see the streets around it */
+export interface Focus extends LonLat {
+  zoom?: number;
+}
+
 interface CityMapProps {
   threeD: boolean;
   vehicles: Array<Vehicle>;
@@ -88,8 +93,10 @@ interface CityMapProps {
   water: Array<WaterLevel>;
   webcams: Array<Webcam>;
   visible: Record<LayerName, boolean>;
-  /** where to fly to. a new object flies again, even to the same place */
-  focus: LonLat | null;
+  /** where to fly to, and how close. a new object flies again, even to the same place */
+  focus: Focus | null;
+  /** the address that was searched for, marked on the map */
+  pin: LonLat | null;
   selectedId: string | null;
   onSelectIncident: (id: string | null) => void;
   /** which panels cover the map, so its center is the middle of what you can see */
@@ -154,6 +161,7 @@ export function CityMap({
   webcams,
   visible,
   focus,
+  pin,
   selectedId,
   onSelectIncident,
   layout,
@@ -413,7 +421,8 @@ export function CityMap({
     setBasemapLines(map, !visible.luchtfoto);
   }, [map, visible]);
 
-  // the side panels are 20rem wide, the mobile sheet covers the bottom 46%
+  // the side panels are 20rem wide. on a phone the top bar has the search under it, and the
+  // sheet covers the bottom 46%
   useEffect(() => {
     if (!map || !container.current) {
       return;
@@ -424,7 +433,7 @@ export function CityMap({
     map.setPadding(
       layout === "desktop"
         ? { top: 80, bottom: 64, left: 344, right: 344 }
-        : { top: 72, bottom: sheet, left: 0, right: 0 },
+        : { top: 112, bottom: sheet, left: 0, right: 0 },
     );
 
     // the first view is the whole province, between the panels, before the map fades in
@@ -497,9 +506,37 @@ export function CityMap({
   // maplibre's fly is interruptible: a new one, or a drag, takes over from where it is
   useEffect(() => {
     if (map && focus) {
-      map.flyTo({ center: [focus.lon, focus.lat], zoom: 14 });
+      map.flyTo({ center: [focus.lon, focus.lat], zoom: focus.zoom ?? 14 });
     }
   }, [map, focus]);
+
+  // a dom marker, so it sits above every layer and the 3d buildings
+  useEffect(() => {
+    if (!map || !pin) {
+      return undefined;
+    }
+
+    let marker: Marker | undefined;
+    let cancelled = false;
+
+    async function place(at: LonLat, on: MapLibre) {
+      const { Marker: MapMarker } = await import("maplibre-gl");
+
+      if (!cancelled) {
+        const element = document.createElement("div");
+        element.className = "search-pin";
+        element.setAttribute("aria-hidden", "true");
+        marker = new MapMarker({ element }).setLngLat([at.lon, at.lat]).addTo(on);
+      }
+    }
+
+    void place(pin, map);
+
+    return () => {
+      cancelled = true;
+      marker?.remove();
+    };
+  }, [map, pin]);
 
   return (
     <div className={cn("bg-void", className)}>
@@ -513,7 +550,7 @@ export function CityMap({
       {threeD && map && (
         <fieldset
           aria-label="3D-weergave"
-          className="absolute top-20 left-1/2 flex -translate-x-1/2 items-center gap-1 glass p-1 text-text shadow-lg"
+          className="absolute top-30 left-1/2 flex -translate-x-1/2 items-center gap-1 glass p-1 text-text shadow-lg lg:top-20"
         >
           <button
             type="button"

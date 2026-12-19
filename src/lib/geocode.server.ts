@@ -1,4 +1,4 @@
-import type { Place } from "#lib/types";
+import type { Address, Place } from "#lib/types";
 import { fetchOk } from "#lib/upstream.server";
 // oxlint-disable-next-line import/no-namespace
 import * as v from "valibot";
@@ -93,4 +93,66 @@ export async function geocode(text: string) {
 
   places.set(text, place);
   return place;
+}
+
+const addressKinds = ["adres", "weg", "woonplaats"] as const;
+
+const addressResponse = v.object({
+  response: v.object({
+    docs: v.array(
+      v.object({
+        id: v.string(),
+        type: v.picklist(addressKinds),
+        weergavenaam: v.string(),
+        centroide_ll: v.pipe(v.string(), v.regex(pointPattern)),
+      }),
+    ),
+  }),
+});
+
+/** the most results the search shows, the list has to fit above the map on a phone */
+export const maxAddresses = 6;
+
+/** pdok's answer as search results, each name once: a street can come back once per postcode */
+export function readAddresses(json: unknown): Array<Address> {
+  const seen = new Set<string>();
+  const addresses: Array<Address> = [];
+
+  for (const doc of v.parse(addressResponse, json).response.docs) {
+    if (seen.has(doc.weergavenaam) || addresses.length === maxAddresses) {
+      continue;
+    }
+
+    seen.add(doc.weergavenaam);
+    const [, lon = "0", lat = "0"] = pointPattern.exec(doc.centroide_ll) ?? [];
+    addresses.push({
+      id: doc.id,
+      name: doc.weergavenaam,
+      kind: doc.type,
+      lon: Number(lon),
+      lat: Number(lat),
+    });
+  }
+
+  return addresses;
+}
+
+/** addresses, streets and towns in the province that match what someone typed */
+export async function searchAddresses(text: string) {
+  const url = new URL(searchUrl);
+  url.searchParams.set("q", text);
+  url.searchParams.append("fq", `type:(${addressKinds.join(" OR ")})`);
+  url.searchParams.append("fq", "provincienaam:Utrecht");
+  url.searchParams.set("fl", "id,type,weergavenaam,centroide_ll");
+
+  // a number is a house number or a postcode: then the address beats the street it is on
+  if (/\d/.test(text)) {
+    url.searchParams.set("bq", "type:adres^3");
+  }
+
+  // a few more than shown, some are the same street in another postcode
+  url.searchParams.set("rows", String(maxAddresses * 2));
+
+  const response = await fetchOk(url.href, 4000);
+  return readAddresses(await response.json());
 }
