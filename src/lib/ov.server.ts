@@ -1,4 +1,4 @@
-import { bearing, distance, headingDifference, offset } from "#lib/geo";
+import { bearing, distance, headingDifference } from "#lib/geo";
 import { inRegion } from "#lib/region";
 import type { LonLat, Vehicle, VehicleKind, VehiclePath } from "#lib/types";
 import { fetchChanged } from "#lib/upstream.server";
@@ -30,23 +30,46 @@ const shapes = v.parse(
   shapesJson,
 );
 
-/**
- * a grid over the points of shapes, to find the nearest point within a few hundred meters
- * without measuring to every point. a cell is at least 200 m wide in the netherlands, so the
- * nine cells around a place hold every point within 200 m of it
- */
-class Grid {
+// Regional clipping can leave a gap where a route leaves and re-enters the map.
+const maxSegmentLength = 5000;
+
+interface Segment {
+  line: number;
+  index: number;
+  start: LonLat;
+  end: LonLat;
+}
+
+// Index segment bounds so long straight sections are searchable even far from vertices.
+export class Grid {
   static readonly #latStep = 0.002;
   static readonly #lonStep = 0.004;
-  readonly #cells = new Map<string, Array<{ line: number; index: number; point: LonLat }>>();
+  readonly #cells = new Map<string, Array<Segment>>();
 
   constructor(lines: Array<Array<LonLat>>) {
     for (const [line, points] of lines.entries()) {
-      for (const [index, point] of points.entries()) {
-        const key = Grid.#key(Grid.#row(point.lat), Grid.#column(point.lon));
-        const cell = this.#cells.get(key) ?? [];
-        cell.push({ line, index, point });
-        this.#cells.set(key, cell);
+      for (const [index, start] of points.entries()) {
+        const end = points[index + 1];
+        if (!end || distance(start, end) > maxSegmentLength) {
+          continue;
+        }
+        const segment = { line, index, start, end };
+        for (
+          let r = Grid.#row(Math.min(start.lat, end.lat));
+          r <= Grid.#row(Math.max(start.lat, end.lat));
+          r++
+        ) {
+          for (
+            let c = Grid.#column(Math.min(start.lon, end.lon));
+            c <= Grid.#column(Math.max(start.lon, end.lon));
+            c++
+          ) {
+            const key = Grid.#key(r, c);
+            const cell = this.#cells.get(key) ?? [];
+            cell.push(segment);
+            this.#cells.set(key, cell);
+          }
+        }
       }
     }
   }
@@ -62,11 +85,19 @@ class Grid {
   nearest(place: LonLat, radius: number) {
     const row = Grid.#row(place.lat);
     const column = Grid.#column(place.lon);
-    let best: { line: number; index: number; away: number } | undefined;
+    let best: { line: number; index: number; away: number; point: LonLat } | undefined;
 
     for (let r = row - 1; r <= row + 1; r++) {
       for (let c = column - 1; c <= column + 1; c++) {
-        for (const { line, index, point } of this.#cells.get(Grid.#key(r, c)) ?? []) {
+        for (const { line, index: base, start, end } of this.#cells.get(Grid.#key(r, c)) ?? []) {
+          // Project in local coordinates, scaling longitude to latitude units.
+          const scale = Math.cos((place.lat * Math.PI) / 180);
+          const x = (end.lon - start.lon) * scale;
+          const y = end.lat - start.lat;
+          const dot = (place.lon - start.lon) * scale * x + (place.lat - start.lat) * y;
+          const t = Math.max(0, Math.min(1, dot / (x * x + y * y || 1)));
+          const index = base + t;
+          const point = { lon: start.lon + (end.lon - start.lon) * t, lat: start.lat + y * t };
           const away = distance(place, point);
 
           if (
@@ -76,7 +107,7 @@ class Grid {
               (away === best.away &&
                 (line < best.line || (line === best.line && index < best.index))))
           ) {
-            best = { line, index, away };
+            best = { line, index, away, point };
           }
         }
       }
@@ -113,7 +144,7 @@ const rails = Object.entries(shapes)
 
 const railGrid = new Grid(rails);
 
-/** a train further than this from every track gets a straight path */
+/** a train further than this from every track stays at its last fix */
 const maxOffRails = 200;
 
 const kinds = new Map<number, VehicleKind>([
@@ -140,49 +171,52 @@ function describeRoute(routeId: string | null | undefined) {
   return { line, kind: kinds.get(type) ?? "bus", operator };
 }
 
-/**
- * the points of the route's shape between two places on it, so a vehicle follows the road
- * instead of cutting across. none when the route has no shape or the places aren't on it
- */
-export function viaShape(
+export function routePath(
   routeId: string | null | undefined,
   direction: number | null | undefined,
   from: LonLat,
   to: LonLat,
 ) {
-  const shape = shapeOf(`${routeId ?? ""}:${direction ?? 0}`);
-  if (!shape) {
-    return [];
+  let held = from;
+  let bestDistance = Infinity;
+  for (const dir of [direction ?? 0, direction === 1 ? 0 : 1]) {
+    const shape = shapeOf(`${routeId ?? ""}:${dir}`);
+    const start = shape?.grid.nearest(from, maxOffShape);
+    if (!shape || !start) {
+      continue;
+    }
+    if (start.away < bestDistance) {
+      held = start.point;
+      bestDistance = start.away;
+    }
+    const end = shape.grid.nearest(to, maxOffShape);
+    if (!end || end.index < start.index) {
+      continue;
+    }
+    const via = shape.points.slice(Math.floor(start.index) + 1, Math.ceil(end.index));
+    const points = [start.point, ...via, end.point];
+    if (points.some((point, i) => distance(points[i - 1] ?? point, point) > maxSegmentLength)) {
+      continue;
+    }
+    return { from: start.point, via, to: end.point };
   }
-
-  const start = shape.grid.nearest(from, maxOffShape);
-  const end = shape.grid.nearest(to, maxOffShape);
-
-  if (!start || !end || start.index >= end.index) {
-    return [];
-  }
-
-  return shape.points.slice(start.index + 1, end.index);
+  return { from: held, via: [], to: held };
 }
 
-/**
- * where a train at `from` gets to after `meters` in the direction of `heading`: along the
- * nearest track, or in a straight line when no track is near
- */
-export function railPath(from: LonLat, heading: number, meters: number) {
-  const nearest = railGrid.nearest(from, maxOffRails);
+export function railPath(fix: LonLat, heading: number, meters: number) {
+  const nearest = railGrid.nearest(fix, maxOffRails);
   const rail = rails[nearest?.line ?? -1];
 
   if (!nearest || !rail) {
-    return { via: [], to: offset(from, heading, meters) };
+    return { from: fix, via: [], to: fix };
   }
 
-  const { index } = nearest;
+  const { index, point: from } = nearest;
 
   // the way along the track that matches the train's heading. at the end of the track, a train
   // that heads off it stays there instead of turning back
-  const ahead = rail[index + 1];
-  const behind = rail[index - 1];
+  const ahead = rail[Math.floor(index) + 1];
+  const behind = rail[Math.ceil(index) - 1];
   const forward = ahead
     ? headingDifference(bearing(from, ahead), heading) < 90
     : !behind || headingDifference(bearing(from, behind), heading) >= 90;
@@ -192,7 +226,11 @@ export function railPath(from: LonLat, heading: number, meters: number) {
   let left = meters;
   let at = from;
 
-  for (let next = index + step; next >= 0 && next < rail.length; next += step) {
+  for (
+    let next = forward ? Math.floor(index) + 1 : Math.ceil(index) - 1;
+    next >= 0 && next < rail.length;
+    next += step
+  ) {
     const point = rail[next];
 
     if (!point) {
@@ -201,9 +239,16 @@ export function railPath(from: LonLat, heading: number, meters: number) {
 
     const leg = distance(at, point);
 
+    if (leg > maxSegmentLength) {
+      break;
+    }
+    if (leg === 0) {
+      continue;
+    }
     if (leg >= left) {
       const share = left / leg;
       return {
+        from,
         via,
         to: {
           lon: at.lon + (point.lon - at.lon) * share,
@@ -218,7 +263,7 @@ export function railPath(from: LonLat, heading: number, meters: number) {
   }
 
   // the track ends in the region, the train stops there on the map
-  return { via, to: at };
+  return { from, via, to: at };
 }
 
 /** the last version of each realtime feed, by its etag. ovapi writes them once a minute */
@@ -348,7 +393,7 @@ export async function loadVehicles(): Promise<Array<Vehicle>> {
       }
 
       const place = { lon: position.longitude, lat: position.latitude };
-      return [[entity.id, { place, seenAt, routeId: trip?.routeId }]];
+      return [[entity.id, { place, seenAt, direction: trip?.directionId, routeId: trip?.routeId }]];
     }),
   );
 
@@ -373,9 +418,7 @@ export async function loadVehicles(): Promise<Array<Vehicle>> {
       : leg.path;
 
     const path: VehiclePath = {
-      from,
-      via: viaShape(routeId, directionId, from, to),
-      to,
+      ...routePath(routeId, directionId, from, to),
       departAt,
       arriveAt,
     };
@@ -392,12 +435,16 @@ export async function loadVehicles(): Promise<Array<Vehicle>> {
   });
 
   // gps fixes without a trip in the feed stay where they were seen
-  for (const [id, { place, seenAt, routeId }] of fixes) {
+  for (const [id, { place, seenAt, routeId, direction }] of fixes) {
     if (inRegion(place.lon, place.lat)) {
       vehicles.push({
         id,
         ...describeRoute(routeId),
-        path: { from: place, via: [], to: place, departAt: seenAt, arriveAt: seenAt },
+        path: {
+          ...routePath(routeId, direction, place, place),
+          departAt: seenAt,
+          arriveAt: seenAt,
+        },
         delay: null,
         estimated: false,
       });

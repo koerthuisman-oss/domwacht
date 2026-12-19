@@ -51,10 +51,10 @@ export async function loadTrains(): Promise<Array<Train>> {
 
   const now = Date.now();
   return v.parse(response, await result.json()).payload.treinen.map((train) => {
-    const from = { lon: train.lng, lat: train.lat };
+    const fix = { lon: train.lng, lat: train.lat };
     const speed = train.snelheid ?? 0;
     const heading = train.richting ?? 0;
-    const { via, to } = railPath(from, heading, (speed / 3.6) * (lookahead / 1000));
+    const { from, via, to } = railPath(fix, heading, (speed / 3.6) * (lookahead / 1000));
 
     return {
       id: String(train.ritId ?? train.treinNummer),
