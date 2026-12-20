@@ -132,7 +132,7 @@ export function AddressSearch({ onSelect, onClear, className }: AddressSearchPro
         }
       }}
     >
-      <div className="flex h-8 items-center gap-1.5 rounded-sm border border-line bg-white/5 px-2 focus-within:border-glow/60">
+      <div className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-white/5 px-2 focus-within:border-glow/60">
         <svg
           aria-hidden="true"
           className="shrink-0 text-dim"
@@ -182,7 +182,7 @@ export function AddressSearch({ onSelect, onClear, className }: AddressSearchPro
           id={listId}
           aria-label="Gevonden adressen"
           // solid: a backdrop blur doesn't work inside the glass of the bar it hangs from
-          className="absolute top-full left-0 z-10 mt-1 w-full border border-line bg-[#041215] py-1 shadow-lg lg:w-96"
+          className="absolute top-full left-0 z-10 mt-1 w-full overflow-clip rounded-lg border border-line bg-[#041215] py-1 shadow-lg lg:w-96"
         >
           {results.map((address, index) => (
             <li key={address.id}>

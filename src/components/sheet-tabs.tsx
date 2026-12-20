@@ -27,11 +27,11 @@ export function SheetTabs<T extends string>({
   };
 
   return (
-    <div className="relative grid auto-cols-fr grid-flow-col bg-white/5 p-0.5">
+    <div className="relative grid auto-cols-fr grid-flow-col rounded-md bg-white/5 p-0.5">
       <div className="absolute inset-0.5">
         <div
           className={cn(
-            "h-full bg-glow/15 ring-1 ring-glow/40 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none",
+            "h-full rounded-[5px] bg-glow/15 ring-1 ring-glow/40 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none",
             !open && "opacity-0",
           )}
           style={indicator}

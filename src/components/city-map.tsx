@@ -32,7 +32,6 @@ import {
   webcamPoints,
 } from "#lib/map-layers";
 import { orbitCamera } from "#lib/orbit";
-import { panWithTrackpad } from "#lib/trackpad";
 import type { LayerName, TrafficShape, WebcamProperties } from "#lib/map-layers";
 import { center } from "#lib/region";
 import type {
@@ -79,7 +78,6 @@ export interface Focus extends LonLat {
 }
 
 interface CityMapProps {
-  threeD: boolean;
   vehicles: Array<Vehicle>;
   trains: Array<Train>;
   incidents: Array<Incident>;
@@ -148,7 +146,6 @@ function webcamPopup({ label, image, width, height, url }: WebcamProperties) {
 }
 
 export function CityMap({
-  threeD,
   vehicles,
   trains,
   incidents,
@@ -171,13 +168,11 @@ export function CityMap({
 }: CityMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const activeMap = useRef<MapLibre | null>(null);
-  const readout = useRef<HTMLDivElement>(null);
   const onSelect = useRef(onSelectIncident);
   /** the province's bounds, to open on. `null` once the map has opened on them */
   const openOn = useRef<[number, number, number, number] | null>(null);
   /** where the motorway stretches are, loaded with the map */
   const trafficShape = useRef<TrafficShape | null>(null);
-  const [orbit, setOrbit] = useState(true);
   const [modelStatus, setModelStatus] = useState<ModelStatus>("loading");
   const [map, setMap] = useState<MapLibre>();
   const now = useNow();
@@ -193,7 +188,6 @@ export function CityMap({
     let cancelled = false;
     let radarTimer: ReturnType<typeof setInterval> | undefined;
     let popup: Popup | undefined;
-    let stopTrackpad: (() => void) | undefined;
 
     async function create() {
       const [
@@ -233,7 +227,6 @@ export function CityMap({
 
       created = instance;
       activeMap.current = instance;
-      stopTrackpad = panWithTrackpad(instance, container.current);
 
       // the icons are drawn first, the layers that use them come after
       async function setUp() {
@@ -256,17 +249,11 @@ export function CityMap({
 
       instance.on("load", () => void setUp());
 
-      // written straight to the element: a re-render per mouse move would cost frames
-      instance.on("mousemove", ({ lngLat }) => {
-        if (readout.current) {
-          readout.current.textContent = `${lngLat.lat.toFixed(5)}N ${lngLat.lng.toFixed(5)}E`;
-        }
-      });
-
       instance.on("click", (event) => {
-        const [feature] = instance.queryRenderedFeatures(event.point, { layers: clickableLayers });
         popup?.remove();
         popup = undefined;
+
+        const [feature] = instance.queryRenderedFeatures(event.point, { layers: clickableLayers });
 
         if (!feature) {
           onSelect.current(null);
@@ -319,7 +306,6 @@ export function CityMap({
 
     return () => {
       cancelled = true;
-      stopTrackpad?.();
       clearInterval(radarTimer);
       activeMap.current = null;
       created?.remove();
@@ -435,7 +421,7 @@ export function CityMap({
     map.setPadding(
       layout === "desktop"
         ? { top: 80, bottom: 64, left: 344, right: 344 }
-        : { top: 112, bottom: sheet, left: 0, right: 0 },
+        : { top: 72, bottom: sheet, left: 0, right: 0 },
     );
 
     // the first view is the whole province, between the panels, before the map fades in
@@ -446,15 +432,9 @@ export function CityMap({
   }, [map, layout]);
 
   useEffect(() => {
-    if (!map || !threeD) {
+    if (!map) {
       return undefined;
     }
-    const previous = {
-      center: map.getCenter(),
-      zoom: map.getZoom(),
-      pitch: map.getPitch(),
-      bearing: map.getBearing(),
-    };
     let cancelled = false;
     frameDom(map);
     // Keep live markers visible. Reveal individual points of interest
@@ -478,23 +458,11 @@ export function CityMap({
     void addBuildings(map);
     return () => {
       cancelled = true;
-      if (activeMap.current === map) {
-        if (map.getLayer("utrecht-3d")) {
-          map.removeLayer("utrecht-3d");
-        }
-        map.setLayerZoomRange("poi-dots", 14, 24);
-        map.setLayerZoomRange("poi-labels", 16, 24);
-        map.setPaintProperty("poi-labels", "text-halo-color", undefined);
-        map.setPaintProperty("poi-labels", "text-halo-width", undefined);
-        setOrbit(true);
-        setModelStatus("loading");
-        map.easeTo({ ...previous, duration: 600 });
-      }
     };
-  }, [map, threeD]);
+  }, [map]);
 
   useEffect(() => {
-    if (!map || !threeD || !orbit) {
+    if (!map) {
       return undefined;
     }
     const stop = orbitCamera(map);
@@ -503,7 +471,7 @@ export function CityMap({
         stop();
       }
     };
-  }, [map, threeD, orbit]);
+  }, [map]);
 
   // maplibre's fly is interruptible: a new one, or a drag, takes over from where it is
   useEffect(() => {
@@ -524,30 +492,16 @@ export function CityMap({
         className="size-full opacity-0 transition-opacity duration-700 ease-out data-ready:opacity-100"
       />
 
-      {threeD && map && (
+      {map && (
         <fieldset
           aria-label="3D-weergave"
-          className="absolute top-30 left-1/2 flex -translate-x-1/2 items-center gap-1 glass p-1 text-text shadow-lg lg:top-20"
+          className="absolute top-16 left-1/2 flex -translate-x-1/2 items-center gap-1 glass p-1 text-text shadow-lg lg:top-18"
         >
-          <button
-            type="button"
-            aria-pressed={orbit}
-            aria-label="Slepen om te draaien"
-            title={
-              orbit
-                ? "Sleep om te draaien en kantelen · klik om te verschuiven"
-                : "Sleep om te verschuiven · klik om te draaien"
-            }
-            onClick={() => setOrbit((value) => !value)}
-            className="h-8 cursor-pointer px-2 label text-text hover:bg-white/10 aria-pressed:bg-glow/15 aria-pressed:text-glow"
-          >
-            {orbit ? "Draai" : "Schuif"}
-          </button>
           <button
             type="button"
             aria-label="Draai links"
             title="Draai links"
-            className="size-8 cursor-pointer text-lg hover:bg-white/10 hover:text-glow"
+            className="size-8 cursor-pointer rounded-md text-lg hover:bg-white/10 hover:text-glow"
             onClick={() => map.rotateTo(map.getBearing() - 30, { duration: 350 })}
           >
             ↶
@@ -555,11 +509,8 @@ export function CityMap({
           <button
             type="button"
             title="Terug naar de Domtoren"
-            onClick={() => {
-              setOrbit(true);
-              frameDom(map);
-            }}
-            className="flex h-8 cursor-pointer items-center gap-1.5 px-2 label text-glow hover:bg-white/10"
+            onClick={() => frameDom(map)}
+            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 label text-glow hover:bg-white/10"
           >
             <svg
               aria-hidden="true"
@@ -579,7 +530,7 @@ export function CityMap({
             type="button"
             aria-label="Draai rechts"
             title="Draai rechts"
-            className="size-8 cursor-pointer text-lg hover:bg-white/10 hover:text-glow"
+            className="size-8 cursor-pointer rounded-md text-lg hover:bg-white/10 hover:text-glow"
             onClick={() => map.rotateTo(map.getBearing() + 30, { duration: 350 })}
           >
             ↷
@@ -595,16 +546,6 @@ export function CityMap({
           </a>
         </fieldset>
       )}
-      <div
-        hidden={threeD}
-        ref={readout}
-        className={cn(
-          "pointer-events-none absolute top-20 left-1/2 hidden -translate-x-1/2 label tabular-nums",
-          !threeD && "pointer-fine:block",
-        )}
-      >
-        awaiting fix
-      </div>
     </div>
   );
 }

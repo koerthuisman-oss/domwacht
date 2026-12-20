@@ -8,11 +8,11 @@ import { FeedStatus } from "#components/feed-status";
 import { GlassPanel } from "#components/glass-panel";
 import { HistoryStrip } from "#components/history-strip";
 import { IncidentList } from "#components/incident-list";
-import { LayerDock } from "#components/layer-dock";
+import { LayerMenu } from "#components/layer-menu";
 import { NewsList } from "#components/news-list";
 import { RoadList } from "#components/road-list";
 import { SheetTabs } from "#components/sheet-tabs";
-import { Counter, TopBar } from "#components/top-bar";
+import { TopBar } from "#components/top-bar";
 import { TransitStats } from "#components/transit-stats";
 import { useMediaQuery } from "#hooks/use-media-query";
 import { useNow } from "#hooks/use-now";
@@ -39,6 +39,7 @@ import { visibleLayersAtom } from "#lib/visible-layers";
 import { layerNames } from "#lib/map-layers";
 import type { Address, Energy, Incident, LonLat, Snapshot } from "#lib/types";
 import { createFileRoute } from "@tanstack/react-router";
+import { RoundedDrawerProvider } from "rounded-drawer";
 import { cn } from "cn";
 import type { CSSProperties, ReactNode } from "react";
 import { useAtom } from "jotai";
@@ -84,7 +85,6 @@ const enter = (from: string, delay: number): CSSProperties => ({
 const minute = 60_000;
 
 function Dashboard() {
-  const [threeD, setThreeD] = useState(false);
   const initial = Route.useLoaderData();
   const isDesktop = useMediaQuery("(min-width: 64rem)");
   const now = useNow();
@@ -150,9 +150,6 @@ function Dashboard() {
     incidents.data.map((incident) => [incident.id, linksFor(incident, context)]),
   );
 
-  const linkCount = [...links.values()].reduce((sum, list) => sum + list.length, 0);
-  const estimated = vehicles.data.filter((vehicle) => vehicle.estimated).length;
-
   function pickFromList(incident: Incident) {
     setSelectedId(incident.id);
 
@@ -217,8 +214,8 @@ function Dashboard() {
     nieuws: news,
   } satisfies Record<SheetTab, Snapshot<unknown>>;
 
-  const layerDock = (
-    <LayerDock
+  const layerMenu = (
+    <LayerMenu
       visible={visible}
       onToggle={(layer) => setVisible((current) => ({ ...current, [layer]: !current[layer] }))}
       onSolo={(layer) =>
@@ -234,148 +231,123 @@ function Dashboard() {
           return next;
         })
       }
-      className="pointer-events-auto"
+      layout={isDesktop ? "desktop" : "mobile"}
     />
   );
 
   return (
-    <div className="relative h-dvh overflow-clip">
-      <CityMap
-        threeD={threeD}
-        vehicles={vehicles.data}
-        trains={trains.data}
-        incidents={incidents.data}
-        history={history.data}
-        aircraft={aircraft.data}
-        roads={roads.data}
-        traffic={traffic.data}
-        airQuality={airQuality.data}
-        parking={parking.data}
-        water={water.data}
-        webcams={webcams.data}
-        visible={visible}
-        focus={focus}
-        pin={pin}
-        position={position}
-        selectedId={selectedId}
-        onSelectIncident={pickOnMap}
-        layout={isDesktop ? "desktop" : "mobile"}
-        className="absolute inset-0"
-      />
+    <RoundedDrawerProvider>
+      <div className="relative h-dvh overflow-clip">
+        <CityMap
+          vehicles={vehicles.data}
+          trains={trains.data}
+          incidents={incidents.data}
+          history={history.data}
+          aircraft={aircraft.data}
+          roads={roads.data}
+          traffic={traffic.data}
+          airQuality={airQuality.data}
+          parking={parking.data}
+          water={water.data}
+          webcams={webcams.data}
+          visible={visible}
+          focus={focus}
+          pin={pin}
+          position={position}
+          selectedId={selectedId}
+          onSelectIncident={pickOnMap}
+          layout={isDesktop ? "desktop" : "mobile"}
+          className="absolute inset-0"
+        />
 
-      <TopBar
-        threeD={threeD}
-        search={
-          <div className="flex items-center gap-1.5">
-            <AddressSearch
-              className="min-w-0 flex-1"
-              onSelect={showAddress}
-              onClear={() => setPin(null)}
-            />
-            <LocationButton onPosition={setPosition} onCenter={centerPosition} />
-          </div>
-        }
-        toggle={() => setThreeD((value) => !value)}
-        // above the panels, so the search results open over them
-        className="absolute inset-x-2 top-2 z-10 materialize lg:inset-x-3 lg:top-3"
-        // the lead: first, and from the edge it lives on
-        style={enter("translateY(-8px)", 0)}
-      >
-        <div className="hidden items-center gap-x-6 xl:flex">
-          <Counter label="ov onderweg" value={vehicles.data.length} />
-          <Counter label="zonder gps" value={estimated} />
-          <Counter label="p2000" value={incidents.data.length} />
-          <Counter label="verbanden" value={linkCount} />
-          <Counter label="vliegtuigen" value={aircraft.data.length} />
-          <Counter label="op de weg" value={roads.data.length} />
-        </div>
-      </TopBar>
+        <TopBar
+          search={
+            <AddressSearch onSelect={showAddress} onClear={() => setPin(null)} className="w-full" />
+          }
+          // above the panels, so the search results open over them
+          className="absolute inset-x-2 top-2 z-10 materialize lg:inset-x-3 lg:top-3"
+          // the lead: first, and from the edge it lives on
+          style={enter("translateY(-8px)", 0)}
+        >
+          <LocationButton onPosition={setPosition} onCenter={centerPosition} />
+          {layerMenu}
+        </TopBar>
 
-      {isDesktop ? (
-        <>
-          <aside
-            className="absolute top-21 bottom-3 left-3 flex w-80 materialize flex-col gap-3"
-            style={enter("translateX(-10px)", 60)}
-          >
-            <GlassPanel title="p2000 // alarmering" feed={incidents} className="flex-1">
-              {views.p2000}
-            </GlassPanel>
-            <GlassPanel title="historie // 7 dagen" feed={history} className="shrink-0">
-              <HistoryStrip incidents={history.data} />
-            </GlassPanel>
-          </aside>
-
-          <aside
-            className="absolute top-21 right-3 bottom-3 flex w-80 materialize flex-col gap-3"
-            style={enter("translateX(10px)", 100)}
-          >
-            <GlassPanel
-              title="systemen"
-              feed={feeds[systemTab]}
-              className="flex-3"
-              toolbar={<SheetTabs tabs={systemTabs} active={systemTab} onChange={setSystemTab} />}
+        {isDesktop ? (
+          <>
+            <aside
+              className="absolute top-18 bottom-3 left-3 flex w-80 materialize flex-col gap-3"
+              style={enter("translateX(-10px)", 60)}
             >
-              {/* tabs switch many times a day, so their content swaps without animating */}
-              {views[systemTab]}
-            </GlassPanel>
-            <GlassPanel title="inbox // lokaal nieuws" feed={news} className="flex-2">
-              {views.nieuws}
-            </GlassPanel>
-          </aside>
+              <GlassPanel title="p2000 // alarmering" feed={incidents} className="flex-1">
+                {views.p2000}
+              </GlassPanel>
+              <GlassPanel title="historie // 7 dagen" feed={history} className="shrink-0">
+                <HistoryStrip incidents={history.data} />
+              </GlassPanel>
+            </aside>
 
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex flex-col items-center gap-1.5">
-            {/* as wide as the gap between the two side panels */}
-            <div
-              className="max-w-[calc(100%-43rem)] materialize"
-              style={enter("translateY(8px)", 150)}
+            <aside
+              className="absolute top-18 right-3 bottom-3 flex w-80 materialize flex-col gap-3"
+              style={enter("translateX(10px)", 100)}
             >
-              {layerDock}
-            </div>
-            <Credits />
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="pointer-events-none absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
-            <div className="materialize" style={enter("translateY(8px)", 150)}>
-              {layerDock}
-            </div>
-
-            <section
-              className="pointer-events-auto flex materialize flex-col overflow-clip glass"
-              style={enter("translateY(12px)", 80)}
-            >
-              <div className="shrink-0 p-2.5 pb-1.5">
-                <SheetTabs
-                  tabs={sheetTabs}
-                  active={sheetTab}
-                  open={sheetOpen}
-                  onChange={pickSheetTab}
-                />
-              </div>
-              {/* folding is a height transition so the sheet can be caught and reversed halfway */}
-              <div
-                inert={!sheetOpen}
-                className={cn(
-                  "flex flex-col overflow-clip transition-[height,opacity] duration-300 ease-out motion-reduce:transition-none",
-                  sheetOpen ? "h-[calc(46dvh-4.5rem)]" : "h-0 opacity-0",
-                )}
+              <GlassPanel
+                title="systemen"
+                feed={feeds[systemTab]}
+                className="flex-3"
+                toolbar={<SheetTabs tabs={systemTabs} active={systemTab} onChange={setSystemTab} />}
               >
-                <div className="flex shrink-0 justify-end px-2.5 pb-1.5">
-                  <FeedStatus feed={feeds[sheetTab]} />
-                </div>
                 {/* tabs switch many times a day, so their content swaps without animating */}
-                <div className="min-h-0 flex-1 scroll-fade overflow-y-auto overscroll-contain">
-                  {sheetTab === "p2000" && <HistoryStrip incidents={history.data} />}
-                  {views[sheetTab]}
-                </div>
-              </div>
+                {views[systemTab]}
+              </GlassPanel>
+              <GlassPanel title="inbox // lokaal nieuws" feed={news} className="flex-2">
+                {views.nieuws}
+              </GlassPanel>
+            </aside>
+
+            <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
               <Credits />
-            </section>
-          </div>
-        </>
-      )}
-    </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="pointer-events-none absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
+              <section
+                className="pointer-events-auto flex materialize flex-col overflow-clip glass"
+                style={enter("translateY(12px)", 80)}
+              >
+                <div className="shrink-0 p-2.5 pb-1.5">
+                  <SheetTabs
+                    tabs={sheetTabs}
+                    active={sheetTab}
+                    open={sheetOpen}
+                    onChange={pickSheetTab}
+                  />
+                </div>
+                {/* folding is a height transition so the sheet can be caught and reversed halfway */}
+                <div
+                  inert={!sheetOpen}
+                  className={cn(
+                    "flex flex-col overflow-clip transition-[height,opacity] duration-300 ease-out motion-reduce:transition-none",
+                    sheetOpen ? "h-[calc(46dvh-4.5rem)]" : "h-0 opacity-0",
+                  )}
+                >
+                  <div className="flex shrink-0 justify-end px-2.5 pb-1.5">
+                    <FeedStatus feed={feeds[sheetTab]} />
+                  </div>
+                  {/* tabs switch many times a day, so their content swaps without animating */}
+                  <div className="min-h-0 flex-1 scroll-fade overflow-y-auto overscroll-contain">
+                    {sheetTab === "p2000" && <HistoryStrip incidents={history.data} />}
+                    {views[sheetTab]}
+                  </div>
+                </div>
+                <Credits />
+              </section>
+            </div>
+          </>
+        )}
+      </div>
+    </RoundedDrawerProvider>
   );
 }
 

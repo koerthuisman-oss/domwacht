@@ -1,10 +1,6 @@
 const locale = "nl";
 
-const clockFormat = new Intl.DateTimeFormat(locale, { timeStyle: "medium" });
 const timeFormat = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
-
-/** 14:03:59 */
-export const formatClock = (time: number) => clockFormat.format(time);
 
 /** 14:03 */
 export const formatTime = (time: number) => timeFormat.format(time);

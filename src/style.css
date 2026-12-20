@@ -3,6 +3,7 @@
 @import "@fontsource/dm-mono/400.css";
 @import "@fontsource/dm-mono/500.css";
 @import "maplibre-gl/dist/maplibre-gl.css";
+@import "rounded-drawer/style.css";
 
 @theme {
   --color-*: initial;
@@ -68,6 +69,7 @@ body::after {
 
 /* a dark glass layer over the map. the brighter top edge is light catching the material */
 @utility glass {
+  border-radius: var(--radius-xl);
   background: #04121599;
   backdrop-filter: blur(18px) saturate(160%);
 
@@ -80,6 +82,13 @@ body::after {
     background: #010405;
     border-color: var(--color-dim);
   }
+}
+
+/* the layer drawer on a phone, in the map's dark glass */
+:root {
+  --rounded-drawer-surface: #041215;
+  --rounded-drawer-background: #02070a;
+  --rounded-drawer-text: var(--color-text);
 }
 
 /* small uppercase text wants positive tracking to stay legible */
@@ -238,7 +247,7 @@ body::after {
 
 /* map popups scale in from the point they belong to */
 .maplibregl-popup-content {
-  @apply border border-line bg-void/90 px-3 py-2 font-mono text-xs text-text backdrop-blur-md;
+  @apply rounded-lg border border-line bg-void/90 px-3 py-2 font-mono text-xs text-text backdrop-blur-md;
   transition:
     opacity 160ms var(--ease-out),
     transform 160ms var(--ease-out);

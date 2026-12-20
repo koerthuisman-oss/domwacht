@@ -73,7 +73,7 @@ export function LocationButton({ onPosition, onCenter }: LocationButtonProps) {
         title={label}
         aria-label={label}
         aria-pressed={tracking}
-        className="grid size-8 cursor-pointer place-items-center rounded-sm border border-line bg-white/5 text-text hover:text-rain aria-pressed:border-rain aria-pressed:bg-location/20 aria-pressed:text-rain"
+        className="grid size-8 cursor-pointer place-items-center rounded-md border border-line bg-white/5 text-text hover:text-rain aria-pressed:border-rain aria-pressed:bg-location/20 aria-pressed:text-rain"
       >
         <svg
           aria-hidden="true"
