@@ -106,7 +106,7 @@ export function SheetTabs({
           title={title}
           aria-controls="logbook"
           aria-pressed={open && active === id}
-          className="relative grid min-h-12 min-w-max flex-1 basis-0 place-content-center justify-items-center gap-1.25 text-[9px] text-dim uppercase transition-[background-color,color,transform] duration-150 ease-out hover:bg-glow/8 hover:text-glow aria-pressed:text-glow motion-safe:active:scale-96 lg:w-full lg:flex-none"
+          className="relative grid min-h-12 min-w-18 flex-1 basis-0 place-content-center justify-items-center gap-1.25 text-[9px] text-dim uppercase transition-[background-color,color,transform] duration-150 ease-out hover:bg-glow/8 hover:text-glow aria-pressed:text-glow motion-safe:active:scale-96 lg:w-full lg:min-w-0 lg:flex-none"
           onClick={() => onChange(id)}
         >
           <Icon aria-hidden="true" width={19} height={19} />

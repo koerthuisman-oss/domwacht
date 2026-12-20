@@ -2,7 +2,9 @@
 @import "@fontsource/dm-mono/300.css";
 @import "@fontsource/dm-mono/400.css";
 @import "@fontsource/dm-mono/500.css";
-@import "maplibre-gl/dist/maplibre-gl.css";
+/* in the base layer, so the utilities that restyle the popup beat maplibre's own
+   unlayered rules, which would otherwise win over every layered utility */
+@import "maplibre-gl/dist/maplibre-gl.css" layer(base);
 
 @theme {
   --color-*: initial;
