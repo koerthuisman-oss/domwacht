@@ -96,10 +96,6 @@ body::after {
   @apply text-[0.625rem] tracking-[0.18em] text-dim uppercase;
 }
 
-@utility glow {
-  text-shadow: 0 0 10px currentColor;
-}
-
 /* responds on press, before the click lands */
 @utility pressable {
   transition:

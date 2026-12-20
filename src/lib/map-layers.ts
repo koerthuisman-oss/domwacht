@@ -76,7 +76,7 @@ export const layerGroups = {
   parking: ["parking", "parking-labels"],
   water: ["water-levels", "water-level-labels"],
   cameras: ["cameras", "webcams"],
-  luchtfoto: ["luchtfoto"],
+  luchtfoto: ["luchtfoto", "luchtfoto-shade"],
   radar: ["radar"],
   heatmap: ["heatmap"],
   pois: ["stops", "poi-dots", "poi-labels", "places", "place-labels"],
@@ -727,6 +727,16 @@ function addLuchtfoto(map: MapLibre) {
       source: "luchtfoto",
       layout: { visibility: "none" },
       paint: { "raster-brightness-max": 0.7, "raster-saturation": -0.15 },
+    },
+    "aeroway-taxiway",
+  );
+  // Place the tint directly above the photo so labels and live data keep their colors.
+  map.addLayer(
+    {
+      id: "luchtfoto-shade",
+      type: "background",
+      layout: { visibility: "none" },
+      paint: { "background-color": "#05132b", "background-opacity": 0 },
     },
     "aeroway-taxiway",
   );

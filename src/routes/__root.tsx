@@ -39,7 +39,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 function NotFound() {
   return (
     <main className="grid h-dvh place-items-center">
-      <p className="label text-alert glow">404 // signal lost</p>
+      <p className="label text-alert">404 // signal lost</p>
     </main>
   );
 }

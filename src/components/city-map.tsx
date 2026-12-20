@@ -1,4 +1,3 @@
-import type { ModelStatus } from "#lib/utrecht-3d";
 import { useNow } from "#hooks/use-now";
 import {
   addImages,
@@ -64,13 +63,6 @@ function frameDom(map: MapLibre) {
     duration: 1000,
   });
 }
-
-const statusText = {
-  loading: "3D laden…",
-  ready: "Robau ↗",
-  outside: "Buiten 3D-gebied",
-  error: "3D niet beschikbaar",
-};
 
 /** a place to fly to. without a zoom, close enough to see the streets around it */
 export interface Focus extends LonLat {
@@ -173,7 +165,7 @@ export function CityMap({
   const openOn = useRef<[number, number, number, number] | null>(null);
   /** where the motorway stretches are, loaded with the map */
   const trafficShape = useRef<TrafficShape | null>(null);
-  const [modelStatus, setModelStatus] = useState<ModelStatus>("loading");
+
   const [map, setMap] = useState<MapLibre>();
   const now = useNow();
 
@@ -447,11 +439,11 @@ export function CityMap({
       try {
         const { buildings } = await import("#lib/utrecht-3d");
         if (!cancelled) {
-          instance.addLayer(buildings(instance, setModelStatus), "traffic");
+          instance.addLayer(buildings(instance), "traffic");
         }
-      } catch {
+      } catch (error) {
         if (!cancelled) {
-          setModelStatus("error");
+          window.reportError(error);
         }
       }
     }
@@ -491,61 +483,6 @@ export function CityMap({
         data-ready={map ? "" : undefined}
         className="size-full opacity-0 transition-opacity duration-700 ease-out data-ready:opacity-100"
       />
-
-      {map && (
-        <fieldset
-          aria-label="3D-weergave"
-          className="absolute top-16 left-1/2 flex -translate-x-1/2 items-center gap-1 glass p-1 text-text shadow-lg lg:top-18"
-        >
-          <button
-            type="button"
-            aria-label="Draai links"
-            title="Draai links"
-            className="size-8 cursor-pointer rounded-md text-lg hover:bg-white/10 hover:text-glow"
-            onClick={() => map.rotateTo(map.getBearing() - 30, { duration: 350 })}
-          >
-            ↶
-          </button>
-          <button
-            type="button"
-            title="Terug naar de Domtoren"
-            onClick={() => frameDom(map)}
-            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 label text-glow hover:bg-white/10"
-          >
-            <svg
-              aria-hidden="true"
-              width="14"
-              height="14"
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-            >
-              <circle cx="8" cy="8" r="5" />
-              <path d="M8 0v4m0 8v4M0 8h4m8 0h4" />
-            </svg>
-            Dom
-          </button>
-          <button
-            type="button"
-            aria-label="Draai rechts"
-            title="Draai rechts"
-            className="size-8 cursor-pointer rounded-md text-lg hover:bg-white/10 hover:text-glow"
-            onClick={() => map.rotateTo(map.getBearing() + 30, { duration: 350 })}
-          >
-            ↷
-          </button>
-          <a
-            className="border-l border-white/20 px-2 text-[10px] whitespace-nowrap text-text hover:text-glow"
-            href="/utrecht/credits.txt"
-            target="_blank"
-            rel="noreferrer"
-            title="Utrecht 3D · Robau en databronnen"
-          >
-            <span aria-live="polite">{statusText[modelStatus]}</span>
-          </a>
-        </fieldset>
-      )}
     </div>
   );
 }

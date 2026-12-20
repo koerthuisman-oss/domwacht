@@ -77,7 +77,7 @@ export function IncidentList({
                 <div className="flex items-center gap-2 label">
                   <span className="size-1.5 shrink-0" style={{ backgroundColor: color }} />
                   <span style={{ color }}>{incident.discipline}</span>
-                  {incident.priority === 1 && <span className="text-alert glow">prio 1</span>}
+                  {incident.priority === 1 && <span className="text-alert">prio 1</span>}
                   <span className="ml-auto tabular-nums">
                     {formatTime(incident.time)} · {formatAge(incident.time, now)}
                   </span>

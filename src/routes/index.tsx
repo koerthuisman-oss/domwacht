@@ -351,23 +351,76 @@ function Dashboard() {
   );
 }
 
+const sources = [
+  ["Kaart", "OpenFreeMap", "https://openfreemap.org/"],
+  ["Kaart", "© OpenMapTiles"],
+  ["Kaart", "© OpenStreetMap", "https://www.openstreetmap.org/copyright"],
+  ["Utrecht 3D", "Robau en databronnen", "/utrecht/credits.txt"],
+  ["Luchtfoto", "PDOK"],
+  ["Radar", "RainViewer"],
+  ["OV", "OVapi"],
+  ["Weg", "NDW"],
+  ["Lucht", "Luchtmeetnet"],
+  ["Water", "Rijkswaterstaat"],
+  ["Waarschuwingen", "MeteoAlarm"],
+  ["Stroom", "EnergyZero"],
+  ["Fiets", "VeiligStallen"],
+  ["Camera", "Gemeente Utrecht"],
+  ["Webcams", "Windy.com", "https://www.windy.com/webcams"],
+];
+
 function Credits() {
   return (
-    <p className="pointer-events-auto px-2 pb-1 text-center text-[0.5625rem] text-faint">
-      kaart{" "}
-      <a href="https://openfreemap.org" target="_blank" rel="noreferrer">
-        OpenFreeMap
-      </a>{" "}
-      © OpenMapTiles ©{" "}
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-        OpenStreetMap
-      </a>{" "}
-      · luchtfoto PDOK · radar RainViewer · ov OVapi · weg NDW · lucht Luchtmeetnet · water
-      Rijkswaterstaat · waarschuwingen MeteoAlarm · stroom EnergyZero · fiets VeiligStallen · camera
-      Gemeente Utrecht · webcams{" "}
-      <a href="https://www.windy.com/webcams" target="_blank" rel="noreferrer">
-        Windy.com
-      </a>
-    </p>
+    <>
+      <button
+        type="button"
+        popoverTarget="credits"
+        className="pointer-events-auto mx-auto block rounded-md bg-void/70 px-3 py-2 label text-text hover:text-glow"
+      >
+        Credits
+      </button>
+      <section
+        id="credits"
+        popover="auto"
+        aria-labelledby="credits-title"
+        className="pointer-events-auto fixed inset-0 m-auto max-h-[85dvh] w-[min(24rem,94vw)] overflow-y-auto overscroll-contain glass p-4 text-text shadow-lg"
+      >
+        <header className="mb-2 flex items-center justify-between">
+          <h2 id="credits-title" className="label text-glow">
+            Credits // databronnen
+          </h2>
+          <button
+            type="button"
+            popoverTarget="credits"
+            popoverTargetAction="hide"
+            aria-label="Sluiten"
+            className="size-8 rounded-md text-lg hover:bg-white/10"
+          >
+            ×
+          </button>
+        </header>
+        <dl className="text-xs">
+          {sources.map(([label, name, url]) => (
+            <div key={name} className="flex justify-between gap-2 border-t border-white/10 py-2">
+              <dt className="text-faint">{label}</dt>
+              <dd className="text-right">
+                {url ? (
+                  <a
+                    href={url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-4 hover:text-glow"
+                  >
+                    {name} ↗
+                  </a>
+                ) : (
+                  name
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </>
   );
 }
