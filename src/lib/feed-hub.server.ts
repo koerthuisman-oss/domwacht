@@ -1,5 +1,4 @@
 import { loadAircraft } from "#lib/aircraft.server";
-import { loadAirQuality } from "#lib/air-quality.server";
 import { loadEnergy } from "#lib/energy.server";
 import { Feed } from "#lib/feed.server";
 import { loadNews } from "#lib/news.server";
@@ -11,7 +10,6 @@ import { loadTraffic } from "#lib/traffic.server";
 import { loadTrains } from "#lib/trains.server";
 import type { Incident, PastIncident } from "#lib/types";
 import { loadWarnings } from "#lib/warnings.server";
-import { loadWaterLevels } from "#lib/water.server";
 import { loadWebcams } from "#lib/webcams.server";
 import { loadWeather } from "#lib/weather.server";
 import { DurableObject, env } from "cloudflare:workers";
@@ -59,9 +57,7 @@ export class FeedHub extends DurableObject<Env> {
   #roads = new Feed(2 * minute, loadRoadEvents);
   // ndw measures once a minute. an unchanged file is a 304
   #traffic = new Feed(minute, loadTraffic);
-  #airQuality = new Feed(15 * minute, loadAirQuality);
   #parking = new Feed(2 * minute, loadParking);
-  #water = new Feed(10 * minute, loadWaterLevels);
   #energy = new Feed(15 * minute, loadEnergy);
   // windy's image urls run out after 10 minutes, a browser may hold one for 4 more
   #webcams = new Feed(4 * minute, loadWebcams);
@@ -153,16 +149,8 @@ export class FeedHub extends DurableObject<Env> {
     return this.#traffic.read();
   }
 
-  airQuality() {
-    return this.#airQuality.read();
-  }
-
   parking() {
     return this.#parking.read();
-  }
-
-  water() {
-    return this.#water.read();
   }
 
   energy() {

@@ -127,16 +127,6 @@ export interface RoadEvent {
   end: number | null;
 }
 
-/** a luchtmeetnet station. `index` is the lki, 1 (good) to 11 (very bad) */
-export interface AirQuality {
-  id: string;
-  name: string;
-  lon: number;
-  lat: number;
-  index: number;
-  measuredAt: number;
-}
-
 export interface Parking {
   id: string;
   name: string;
@@ -145,16 +135,6 @@ export interface Parking {
   lat: number;
   capacity: number;
   free: number;
-}
-
-/** water level of a rijkswaterstaat station, in cm above nap */
-export interface WaterLevel {
-  id: string;
-  name: string;
-  lon: number;
-  lat: number;
-  level: number;
-  measuredAt: number;
 }
 
 /** a live webcam from windy. `image` is its latest still, its url runs out after 10 minutes */

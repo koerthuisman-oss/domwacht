@@ -1,26 +1,24 @@
-import { LocationButton } from "#components/location-button";
+import { cn } from "cn";
+import { ChevronDownIcon, InfoIcon, XIcon, ArrowUpRightIcon } from "../components/icons";
 import { AddressSearch } from "#components/address-search";
 import { CityMap } from "#components/city-map";
 import type { Focus } from "#components/city-map";
 import { CityReadout } from "#components/city-readout";
 import { EnvironmentReadout } from "#components/environment-readout";
-import { FeedStatus } from "#components/feed-status";
-import { GlassPanel } from "#components/glass-panel";
 import { HistoryStrip } from "#components/history-strip";
 import { IncidentList } from "#components/incident-list";
 import { LayerMenu } from "#components/layer-menu";
 import { NewsList } from "#components/news-list";
 import { RoadList } from "#components/road-list";
-import { SheetTabs } from "#components/sheet-tabs";
+import { SheetTabs, sectionTitle } from "#components/sheet-tabs";
+import type { SheetTab } from "#components/sheet-tabs";
 import { TopBar } from "#components/top-bar";
 import { TransitStats } from "#components/transit-stats";
-import { useMediaQuery } from "#hooks/use-media-query";
 import { useNow } from "#hooks/use-now";
 import { pending, usePoll } from "#hooks/use-poll";
 import { linksFor } from "#lib/correlate";
 import {
   fetchAircraft,
-  fetchAirQuality,
   fetchEnergy,
   fetchHistory,
   fetchIncidents,
@@ -31,7 +29,6 @@ import {
   fetchTrains,
   fetchVehicles,
   fetchWarnings,
-  fetchWater,
   fetchWebcams,
   fetchWeather,
 } from "#lib/feeds.functions";
@@ -39,11 +36,9 @@ import { visibleLayersAtom } from "#lib/visible-layers";
 import { layerNames } from "#lib/map-layers";
 import type { Address, Energy, Incident, LonLat, Snapshot } from "#lib/types";
 import { createFileRoute } from "@tanstack/react-router";
-import { RoundedDrawerProvider } from "rounded-drawer";
-import { cn } from "cn";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useAtom } from "jotai";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** a feed that couldn't load */
 const offline = <T,>(data: T): Snapshot<T> => ({ data, updatedAt: 0, failing: true });
@@ -68,25 +63,12 @@ export const Route = createFileRoute("/")({
   component: Dashboard,
 });
 
-const systemTabs = ["ov", "weg", "weer", "stad"] as const;
-type SystemTab = (typeof systemTabs)[number];
-
-const sheetTabs = ["p2000", "ov", "weg", "weer", "stad", "nieuws"] as const;
-type SheetTab = (typeof sheetTabs)[number];
-
 const noEnergy: Energy = { prices: [] };
-
-/** where a panel enters from and when, see `materialize` in style.css */
-const enter = (from: string, delay: number): CSSProperties => ({
-  "--enter": from,
-  "--delay": `${delay}ms`,
-});
 
 const minute = 60_000;
 
 function Dashboard() {
   const initial = Route.useLoaderData();
-  const isDesktop = useMediaQuery("(min-width: 64rem)");
   const now = useNow();
 
   const vehicles = usePoll(fetchVehicles, 15_000, initial.vehicles);
@@ -99,9 +81,7 @@ function Dashboard() {
   const warnings = usePoll(fetchWarnings, 10 * minute, pending([]));
   const roads = usePoll(fetchRoads, 2 * minute, pending([]));
   const traffic = usePoll(fetchTraffic, minute, pending({}));
-  const airQuality = usePoll(fetchAirQuality, 15 * minute, pending([]));
   const parking = usePoll(fetchParking, 2 * minute, pending([]));
-  const water = usePoll(fetchWater, 10 * minute, pending([]));
   const webcams = usePoll(fetchWebcams, 4 * minute, pending([]));
   const energy = usePoll(fetchEnergy, 15 * minute, pending(noEnergy));
 
@@ -113,23 +93,32 @@ function Dashboard() {
 
   const [visible, setVisible] = useAtom(visibleLayersAtom);
   const [focus, setFocus] = useState<Focus | null>(null);
-  const [position, setPosition] = useState<LonLat | null>(null);
-  const centerPosition = useCallback((point: LonLat) => setFocus({ ...point, zoom: 17 }), []);
   const [pin, setPin] = useState<LonLat | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [systemTab, setSystemTab] = useState<SystemTab>("ov");
-  const [sheetTab, setSheetTab] = useState<SheetTab>("p2000");
-  // on a phone, tapping the open tab again folds the sheet away for the whole map
+
+  const [sheetTab, setSheetTab] = useState<SheetTab>("brand");
+  // tapping the active tab again collapses the panel
   const [sheetOpen, setSheetOpen] = useState(true);
+  const viewport = useRef<HTMLElement>(null);
+
+  const selected = incidents.data.find((item) => item.id === selectedId);
+  // Police, rescue and other map markers have no dedicated tab.
+  const detail =
+    selected && selected.discipline !== "brandweer" && selected.discipline !== "ambulance"
+      ? selected
+      : null;
 
   const pickSheetTab = (tab: SheetTab) => {
-    setSheetOpen(!sheetOpen || tab !== sheetTab);
+    if (detail) {
+      setSelectedId(null);
+    }
+    setSheetOpen(!sheetOpen || !!detail || tab !== sheetTab);
     setSheetTab(tab);
   };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented) {
         setSelectedId(null);
       }
     };
@@ -163,7 +152,14 @@ function Dashboard() {
     setSelectedId(id);
 
     if (id) {
-      setSheetTab("p2000");
+      setSheetOpen(true);
+      const kind = incidents.data.find((item) => item.id === id)?.discipline;
+      if (kind === "brandweer") {
+        setSheetTab("brand");
+      }
+      if (kind === "ambulance") {
+        setSheetTab("zorg");
+      }
     }
   }
 
@@ -180,40 +176,18 @@ function Dashboard() {
     setPin({ lon: address.lon, lat: address.lat });
   }
 
-  const views = {
-    p2000: (
-      <IncidentList
-        incidents={incidents.data}
-        initialIds={initialIncidentIds}
-        selectedId={selectedId}
-        onSelect={pickFromList}
-        links={links}
-      />
-    ),
-    ov: <TransitStats vehicles={vehicles.data} trains={trains.data} />,
-    weg: <RoadList events={roads.data} onSelect={flyTo} />,
-    weer: (
-      <EnvironmentReadout
-        weather={weather.data}
-        warnings={warnings.data}
-        airQuality={airQuality.data}
-        water={water.data}
-        energy={energy.data}
-      />
-    ),
-    stad: <CityReadout parking={parking.data} onSelect={flyTo} />,
-    nieuws: <NewsList items={news.data} initialIds={initialNewsIds} />,
-  } satisfies Record<SheetTab, ReactNode>;
-
-  const feeds = {
-    p2000: incidents,
-    ov: vehicles,
-    weg: roads,
-    weer: weather,
-    stad: parking,
-    nieuws: news,
-  } satisfies Record<SheetTab, Snapshot<unknown>>;
-
+  const discipline = sheetTab === "zorg" ? "ambulance" : "brandweer";
+  const log = (
+    <IncidentList
+      incidents={
+        detail ? [detail] : incidents.data.filter((item) => item.discipline === discipline)
+      }
+      initialIds={initialIncidentIds}
+      selectedId={selectedId}
+      onSelect={pickFromList}
+      links={links}
+    />
+  );
   const layerMenu = (
     <LayerMenu
       visible={visible}
@@ -231,123 +205,110 @@ function Dashboard() {
           return next;
         })
       }
-      layout={isDesktop ? "desktop" : "mobile"}
     />
   );
 
+  const views = {
+    brand: log,
+    zorg: log,
+    historie: <HistoryStrip incidents={history.data} />,
+    ov: <TransitStats vehicles={vehicles.data} trains={trains.data} />,
+    weg: <RoadList events={roads.data} onSelect={flyTo} />,
+    weer: (
+      <EnvironmentReadout weather={weather.data} warnings={warnings.data} energy={energy.data} />
+    ),
+    stad: <CityReadout parking={parking.data} onSelect={flyTo} />,
+
+    nieuws: <NewsList items={news.data} initialIds={initialNewsIds} />,
+    lagen: layerMenu,
+  } satisfies Record<SheetTab, ReactNode>;
+
   return (
-    <RoundedDrawerProvider>
-      <div className="relative h-dvh overflow-clip">
-        <CityMap
-          vehicles={vehicles.data}
-          trains={trains.data}
-          incidents={incidents.data}
-          history={history.data}
-          aircraft={aircraft.data}
-          roads={roads.data}
-          traffic={traffic.data}
-          airQuality={airQuality.data}
-          parking={parking.data}
-          water={water.data}
-          webcams={webcams.data}
-          visible={visible}
-          focus={focus}
-          pin={pin}
-          position={position}
-          selectedId={selectedId}
-          onSelectIncident={pickOnMap}
-          layout={isDesktop ? "desktop" : "mobile"}
-          className="absolute inset-0"
-        />
-
-        <TopBar
-          search={
-            <AddressSearch onSelect={showAddress} onClear={() => setPin(null)} className="w-full" />
-          }
-          // above the panels, so the search results open over them
-          className="absolute inset-x-2 top-2 z-10 materialize lg:inset-x-3 lg:top-3"
-          // the lead: first, and from the edge it lives on
-          style={enter("translateY(-8px)", 0)}
-        >
-          <LocationButton onPosition={setPosition} onCenter={centerPosition} />
-          {layerMenu}
-        </TopBar>
-
-        {isDesktop ? (
-          <>
-            <aside
-              className="absolute top-18 bottom-3 left-3 flex w-80 materialize flex-col gap-3"
-              style={enter("translateX(-10px)", 60)}
-            >
-              <GlassPanel title="p2000 // alarmering" feed={incidents} className="flex-1">
-                {views.p2000}
-              </GlassPanel>
-              <GlassPanel title="historie // 7 dagen" feed={history} className="shrink-0">
-                <HistoryStrip incidents={history.data} />
-              </GlassPanel>
-            </aside>
-
-            <aside
-              className="absolute top-18 right-3 bottom-3 flex w-80 materialize flex-col gap-3"
-              style={enter("translateX(10px)", 100)}
-            >
-              <GlassPanel
-                title="systemen"
-                feed={feeds[systemTab]}
-                className="flex-3"
-                toolbar={<SheetTabs tabs={systemTabs} active={systemTab} onChange={setSystemTab} />}
-              >
-                {/* tabs switch many times a day, so their content swaps without animating */}
-                {views[systemTab]}
-              </GlassPanel>
-              <GlassPanel title="inbox // lokaal nieuws" feed={news} className="flex-2">
-                {views.nieuws}
-              </GlassPanel>
-            </aside>
-
-            <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-              <Credits />
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="pointer-events-none absolute inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] flex flex-col gap-2">
-              <section
-                className="pointer-events-auto flex materialize flex-col overflow-clip glass"
-                style={enter("translateY(12px)", 80)}
-              >
-                <div className="shrink-0 p-2.5 pb-1.5">
-                  <SheetTabs
-                    tabs={sheetTabs}
-                    active={sheetTab}
-                    open={sheetOpen}
-                    onChange={pickSheetTab}
-                  />
-                </div>
-                {/* folding is a height transition so the sheet can be caught and reversed halfway */}
-                <div
-                  inert={!sheetOpen}
-                  className={cn(
-                    "flex flex-col overflow-clip transition-[height,opacity] duration-300 ease-out motion-reduce:transition-none",
-                    sheetOpen ? "h-[calc(46dvh-4.5rem)]" : "h-0 opacity-0",
-                  )}
-                >
-                  <div className="flex shrink-0 justify-end px-2.5 pb-1.5">
-                    <FeedStatus feed={feeds[sheetTab]} />
-                  </div>
-                  {/* tabs switch many times a day, so their content swaps without animating */}
-                  <div className="min-h-0 flex-1 scroll-fade overflow-y-auto overscroll-contain">
-                    {sheetTab === "p2000" && <HistoryStrip incidents={history.data} />}
-                    {views[sheetTab]}
-                  </div>
-                </div>
-                <Credits />
-              </section>
-            </div>
-          </>
+    <div
+      className={cn(
+        // the map fills the screen under a grid of floating panels
+        "grid h-dvh grid-cols-[minmax(0,1fr)] gap-2 overflow-clip lg:grid-rows-[auto_minmax(0,1fr)]",
+        "pt-[max(8px,env(safe-area-inset-top))] pr-[max(8px,env(safe-area-inset-right))] pb-[max(8px,env(safe-area-inset-bottom))] pl-[max(8px,env(safe-area-inset-left))]",
+        // folding resizes the panel's track, so the map grows into the space it leaves
+        sheetOpen
+          ? "grid-rows-[auto_minmax(0,1fr)_min(37dvh,410px)_auto] lg:grid-cols-[76px_clamp(310px,26vw,390px)_minmax(0,1fr)]"
+          : "grid-rows-[auto_minmax(0,1fr)_0px_auto] lg:grid-cols-[76px_0px_minmax(0,1fr)]",
+        "motion-safe:transition-[grid-template-columns,grid-template-rows] motion-safe:duration-360 motion-safe:ease-out",
+        "[&_button]:touch-manipulation [&_button:enabled]:cursor-pointer",
+        "**:focus-visible:outline-2 **:focus-visible:-outline-offset-2 **:focus-visible:outline-glow",
+      )}
+    >
+      <CityMap
+        vehicles={vehicles.data}
+        trains={trains.data}
+        incidents={incidents.data}
+        history={history.data}
+        aircraft={aircraft.data}
+        roads={roads.data}
+        traffic={traffic.data}
+        parking={parking.data}
+        webcams={webcams.data}
+        visible={visible}
+        focus={focus}
+        pin={pin}
+        selectedId={selectedId}
+        onSelectIncident={pickOnMap}
+        viewport={viewport}
+        className="fixed inset-0 z-0"
+      />
+      <TopBar
+        search={
+          <AddressSearch onSelect={showAddress} onClear={() => setPin(null)} className="w-full" />
+        }
+      >
+        <Credits />
+      </TopBar>
+      <SheetTabs active={sheetTab} open={!detail && sheetOpen} onChange={pickSheetTab} />
+      {/* the free part of the screen, which the camera centers in */}
+      <main
+        ref={viewport}
+        className={cn(
+          "pointer-events-none relative z-1 row-start-2 motion-safe:transition-[margin] motion-safe:duration-360 motion-safe:ease-out lg:col-start-3",
+          // the empty column still has a gap after it, so the map takes it back
+          !sheetOpen && "-mb-2 lg:mb-0 lg:-ml-2",
         )}
-      </div>
-    </RoundedDrawerProvider>
+      />
+      <aside
+        id="logbook"
+        aria-label="Logboek"
+        className={cn(
+          "relative z-1 row-start-3 flex min-h-0 flex-col overflow-clip bg-panel/75 shadow-[0_6px_24px_#0006] contrast-more:bg-[#010405] lg:col-start-2 lg:row-start-2 [@media(prefers-reduced-transparency:reduce)]:bg-panel",
+          "[animation-delay:120ms] motion-safe:animate-enter-bottom lg:motion-safe:animate-enter-left",
+          // the content keeps its width and gets clipped, instead of reflowing as the column shrinks
+          "lg:*:min-w-[clamp(310px,26vw,390px)]",
+          sheetOpen
+            ? "[transition:opacity_240ms_ease,visibility_0s]"
+            : "invisible opacity-0 [transition:opacity_160ms_ease,visibility_0s_360ms]",
+        )}
+      >
+        <header className="flex h-12 flex-none items-center gap-3 border-b border-line pr-3 pl-4">
+          <h2 className="mr-auto min-w-0 truncate text-lg leading-[1.14] font-medium tracking-[-0.045em]">
+            {detail ? "Melding" : (sectionTitle(sheetTab) ?? "")}
+          </h2>
+          <button
+            type="button"
+            className="grid size-10.5 place-items-center lg:hidden"
+            aria-label="Inklappen"
+            aria-expanded={sheetOpen}
+            onClick={() => setSheetOpen(false)}
+          >
+            <ChevronDownIcon width={20} height={20} />
+          </button>
+        </header>
+        <div
+          key={detail?.id ?? sheetTab}
+          inert={!sheetOpen}
+          className="min-h-0 flex-1 scrollbar-thin [scrollbar-color:var(--color-faint)_transparent] overflow-auto overscroll-contain px-1 pt-2.5 pb-4 wrap-anywhere motion-safe:animate-settle"
+        >
+          {detail ? log : views[sheetTab]}
+        </div>
+      </aside>
+    </div>
   );
 }
 
@@ -360,8 +321,6 @@ const sources = [
   ["Radar", "RainViewer"],
   ["OV", "OVapi"],
   ["Weg", "NDW"],
-  ["Lucht", "Luchtmeetnet"],
-  ["Water", "Rijkswaterstaat"],
   ["Waarschuwingen", "MeteoAlarm"],
   ["Stroom", "EnergyZero"],
   ["Fiets", "VeiligStallen"],
@@ -375,18 +334,20 @@ function Credits() {
       <button
         type="button"
         popoverTarget="credits"
-        className="pointer-events-auto mx-auto block rounded-md bg-void/70 px-3 py-2 label text-text hover:text-glow"
+        aria-label="Credits"
+        title="Credits"
+        className="grid size-11 place-items-center text-dim transition-[background-color,color,transform] duration-150 ease-out hover:bg-glow/8 hover:text-glow motion-safe:active:scale-96"
       >
-        Credits
+        <InfoIcon width={18} height={18} aria-hidden="true" />
       </button>
       <section
         id="credits"
         popover="auto"
         aria-labelledby="credits-title"
-        className="pointer-events-auto fixed inset-0 m-auto max-h-[85dvh] w-[min(24rem,94vw)] overflow-y-auto overscroll-contain glass p-4 text-text shadow-lg"
+        className="pointer-events-auto fixed inset-0 m-auto max-h-[85dvh] w-[min(24rem,94vw)] overflow-y-auto overscroll-contain bg-panel/95 p-4 text-text shadow-lg"
       >
         <header className="mb-2 flex items-center justify-between">
-          <h2 id="credits-title" className="label text-glow">
+          <h2 id="credits-title" className="text-[0.625rem] tracking-[0.08em] text-glow uppercase">
             Credits // databronnen
           </h2>
           <button
@@ -394,14 +355,17 @@ function Credits() {
             popoverTarget="credits"
             popoverTargetAction="hide"
             aria-label="Sluiten"
-            className="size-8 rounded-md text-lg hover:bg-white/10"
+            className="size-8 text-lg hover:bg-white/10"
           >
-            ×
+            <XIcon width={16} height={16} className="mx-auto" aria-hidden="true" />
           </button>
         </header>
         <dl className="text-xs">
           {sources.map(([label, name, url]) => (
-            <div key={name} className="flex justify-between gap-2 border-t border-white/10 py-2">
+            <div
+              key={name}
+              className="flex flex-wrap justify-between gap-2 border-t border-white/10 py-2"
+            >
               <dt className="text-faint">{label}</dt>
               <dd className="text-right">
                 {url ? (
@@ -411,7 +375,13 @@ function Credits() {
                     rel="noreferrer"
                     className="underline underline-offset-4 hover:text-glow"
                   >
-                    {name} ↗
+                    {name}{" "}
+                    <ArrowUpRightIcon
+                      width={13}
+                      height={13}
+                      className="inline"
+                      aria-hidden="true"
+                    />
                   </a>
                 ) : (
                   name

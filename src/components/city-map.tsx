@@ -3,7 +3,6 @@ import {
   addImages,
   addLayers,
   aircraftPoints,
-  airPoints,
   animate,
   animatePulse,
   basemapUrl,
@@ -25,7 +24,6 @@ import {
   stopPoints,
   trainPoints,
   vehiclePoints,
-  waterPoints,
   readWebcam,
   setBasemapLines,
   webcamPoints,
@@ -35,7 +33,6 @@ import type { LayerName, TrafficShape, WebcamProperties } from "#lib/map-layers"
 import { center } from "#lib/region";
 import type {
   Aircraft,
-  AirQuality,
   Incident,
   LonLat,
   Parking,
@@ -43,11 +40,11 @@ import type {
   RoadEvent,
   Train,
   Vehicle,
-  WaterLevel,
   Webcam,
 } from "#lib/types";
 import { cn } from "cn";
 import type { GeoJSONSource, Map as MapLibre, Marker, Popup } from "maplibre-gl";
+import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 
 // Keep the tip of the tower below the controls, including on short screens.
@@ -78,20 +75,17 @@ interface CityMapProps {
   roads: Array<RoadEvent>;
   /** the speed at each motorway loop, by its id */
   traffic: Record<string, number>;
-  airQuality: Array<AirQuality>;
   parking: Array<Parking>;
-  water: Array<WaterLevel>;
   webcams: Array<Webcam>;
   visible: Record<LayerName, boolean>;
   /** where to fly to, and how close. a new object flies again, even to the same place */
   focus: Focus | null;
   /** the address that was searched for, marked on the map */
   pin: LonLat | null;
-  position: LonLat | null;
   selectedId: string | null;
   onSelectIncident: (id: string | null) => void;
-  /** which panels cover the map, so its center is the middle of what you can see */
-  layout: "desktop" | "mobile";
+  /** the part of the map that panels don't cover. the camera centers in it */
+  viewport?: RefObject<HTMLElement | null>;
   className?: string;
 }
 
@@ -102,15 +96,25 @@ const clickableLayers = [
   "aircraft",
   "roads",
   "traffic",
-  "air",
   "parking",
-  "water-levels",
   "places",
   "cameras",
   "webcams",
   "poi-dots",
 ];
 const radarRefresh = 5 * 60_000;
+
+/** maplibre builds the popup itself, so it is styled from its container. it scales in from its point */
+const popupClass = [
+  "[&_.maplibregl-popup-tip]:hidden [&_.maplibregl-popup-close-button]:hidden",
+  "[&_.maplibregl-popup-content]:rounded-none [&_.maplibregl-popup-content]:border [&_.maplibregl-popup-content]:border-line [&_.maplibregl-popup-content]:bg-void/90 [&_.maplibregl-popup-content]:px-3 [&_.maplibregl-popup-content]:py-2 [&_.maplibregl-popup-content]:font-mono [&_.maplibregl-popup-content]:text-xs [&_.maplibregl-popup-content]:text-text [&_.maplibregl-popup-content]:shadow-none",
+  "[&_.maplibregl-popup-content]:transition-[opacity,transform] [&_.maplibregl-popup-content]:duration-160 [&_.maplibregl-popup-content]:ease-out [&_.maplibregl-popup-content]:starting:scale-96 [&_.maplibregl-popup-content]:starting:opacity-0 motion-reduce:[&_.maplibregl-popup-content]:starting:scale-100",
+  "[&.maplibregl-popup-anchor-bottom_.maplibregl-popup-content]:origin-bottom [&.maplibregl-popup-anchor-top_.maplibregl-popup-content]:origin-top [&.maplibregl-popup-anchor-left_.maplibregl-popup-content]:origin-left [&.maplibregl-popup-anchor-right_.maplibregl-popup-content]:origin-right",
+].join(" ");
+
+/** the searched address: a dot in the accent color, ringed once as it lands */
+const searchPinClass =
+  "pointer-events-none size-4 rounded-full border-2 border-glow bg-glow/25 shadow-[0_0_12px] shadow-glow after:absolute after:inset-0 after:animate-ping-once after:rounded-full after:border after:border-glow";
 
 /**
  * a webcam's latest image with its title. windy's terms want every image to link to its page
@@ -145,24 +149,19 @@ export function CityMap({
   aircraft,
   roads,
   traffic,
-  airQuality,
   parking,
-  water,
   webcams,
   visible,
   focus,
   pin,
-  position,
   selectedId,
   onSelectIncident,
-  layout,
+  viewport,
   className,
 }: CityMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const activeMap = useRef<MapLibre | null>(null);
   const onSelect = useRef(onSelectIncident);
-  /** the province's bounds, to open on. `null` once the map has opened on them */
-  const openOn = useRef<[number, number, number, number] | null>(null);
   /** where the motorway stretches are, loaded with the map */
   const trafficShape = useRef<TrafficShape | null>(null);
 
@@ -219,7 +218,6 @@ export function CityMap({
 
       created = instance;
       activeMap.current = instance;
-
       // the icons are drawn first, the layers that use them come after
       async function setUp() {
         await addImages(instance);
@@ -228,8 +226,8 @@ export function CityMap({
         setPoints(instance, "places", placePoints(places));
         setPoints(instance, "cameras", cameraPoints(cameras));
 
-        const { mask, outline, bounds } = provinceShapes(province);
-        openOn.current = bounds;
+        const { mask, outline } = provinceShapes(province);
+
         trafficShape.current = readTrafficShape(trafficJson);
         void instance.getSource<GeoJSONSource>("province-mask")?.setData(mask);
         void instance.getSource<GeoJSONSource>("province-outline")?.setData(outline);
@@ -267,7 +265,7 @@ export function CityMap({
         const webcam = feature.layer.id === "webcams" && readWebcam(feature.properties);
 
         if (webcam) {
-          popup = new MapPopup({ offset: 12, maxWidth: "none" })
+          popup = new MapPopup({ offset: 12, maxWidth: "none", className: popupClass })
             .setLngLat(event.lngLat)
             .setDOMContent(webcamPopup(webcam))
             .addTo(instance);
@@ -276,7 +274,7 @@ export function CityMap({
 
         // set as text, the labels come from scraped pages
         if (typeof label === "string") {
-          popup = new MapPopup({ offset: 12 })
+          popup = new MapPopup({ offset: 12, className: popupClass })
             .setLngLat(event.lngLat)
             .setText(label)
             .addTo(instance);
@@ -349,21 +347,9 @@ export function CityMap({
 
   useEffect(() => {
     if (map) {
-      setPoints(map, "air", airPoints(airQuality));
-    }
-  }, [map, airQuality]);
-
-  useEffect(() => {
-    if (map) {
       setPoints(map, "parking", parkingPoints(parking));
     }
   }, [map, parking]);
-
-  useEffect(() => {
-    if (map) {
-      setPoints(map, "water-levels", waterPoints(water));
-    }
-  }, [map, water]);
 
   useEffect(() => {
     if (map) {
@@ -401,27 +387,54 @@ export function CityMap({
     setBasemapLines(map, !visible.luchtfoto);
   }, [map, visible]);
 
-  // the side panels are 20rem wide. on a phone the top bar has the search under it, and the
-  // sheet covers the bottom 46%
+  // The console grid reserves space for the logbook and metrics outside the map.
   useEffect(() => {
-    if (!map || !container.current) {
-      return;
+    if (!map) {
+      return undefined;
     }
+    const observer = new ResizeObserver(() => map.resize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
 
-    const sheet = Math.round(container.current.clientHeight * 0.46) + 16;
-
-    map.setPadding(
-      layout === "desktop"
-        ? { top: 80, bottom: 64, left: 344, right: 344 }
-        : { top: 72, bottom: sheet, left: 0, right: 0 },
-    );
-
-    // the first view is the whole province, between the panels, before the map fades in
-    if (openOn.current) {
-      map.fitBounds(openOn.current, { padding: 16, duration: 0 });
-      openOn.current = null;
+  // the map fills the screen under the panels, so the camera pads itself to the free area
+  useEffect(() => {
+    const free = viewport?.current;
+    const root = container.current?.parentElement;
+    if (!map || !free || !root) {
+      return undefined;
     }
-  }, [map, layout]);
+    function fit() {
+      if (!map || !free || !root) {
+        return;
+      }
+      const outer = root.getBoundingClientRect();
+      const inner = free.getBoundingClientRect();
+      const padding = {
+        top: Math.max(0, inner.top - outer.top),
+        right: Math.max(0, outer.right - inner.right),
+        bottom: Math.max(0, outer.bottom - inner.bottom),
+        left: Math.max(0, inner.left - outer.left),
+      };
+      // setting it stops any flight, so only when it changed
+      const current = map.getPadding();
+      if (
+        current.top === padding.top &&
+        current.right === padding.right &&
+        current.bottom === padding.bottom &&
+        current.left === padding.left
+      ) {
+        return;
+      }
+      // follows the panels frame by frame while they animate, so the map moves with them
+      map.setPadding(padding);
+    }
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(free);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [map, viewport]);
 
   useEffect(() => {
     if (!map) {
@@ -472,8 +485,7 @@ export function CityMap({
     }
   }, [map, focus]);
 
-  useMapPin(map, pin, "search-pin");
-  useMapPin(map, position, "location-pin");
+  useMapPin(map, pin, searchPinClass);
 
   return (
     <div className={cn("bg-void", className)}>
@@ -481,7 +493,7 @@ export function CityMap({
       <div
         ref={container}
         data-ready={map ? "" : undefined}
-        className="size-full opacity-0 transition-opacity duration-700 ease-out data-ready:opacity-100"
+        className="size-full opacity-0 transition-opacity duration-200 ease-out data-ready:opacity-100"
       />
     </div>
   );

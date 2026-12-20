@@ -1,58 +1,48 @@
-import {
-  Ambulance,
-  Bike,
-  Bridge,
-  CarFront,
-  Cctv,
-  CircleAlert,
-  Construction,
-  FireExtinguisher,
-  Flame,
-  Hospital,
-  LifeBuoy,
-  OctagonX,
-  Shield,
-  Signpost,
-  SquareParking,
-  TrafficCone,
-  TrainFront,
-  TramFront,
-  TriangleAlert,
-  Waves,
-  Webcam,
-  Wind,
-} from "lucide";
-import type { IconNode } from "lucide";
+import ambulanceSvg from "../icons/ambulance.svg?raw";
+import bikeSvg from "../icons/bicycle.svg?raw";
+import bridgeSvg from "../icons/bridge-2.svg?raw";
+import carSvg from "../icons/car-front.svg?raw";
+import cctvSvg from "../icons/cctv.svg?raw";
+import alertSvg from "../icons/alert-circle.svg?raw";
+import constructionSvg from "../icons/road-barrier.svg?raw";
+import extinguisherSvg from "../icons/fire-extinguisher.svg?raw";
+import flameSvg from "../icons/fire.svg?raw";
+import hospitalSvg from "../icons/hospital.svg?raw";
+import buoySvg from "../icons/lifebuoy.svg?raw";
+import closedSvg from "../icons/x-octagon.svg?raw";
+import shieldSvg from "../icons/shield.svg?raw";
+import signpostSvg from "../icons/signpost.svg?raw";
+import parkingSvg from "../icons/parking-square.svg?raw";
+import coneSvg from "../icons/traffic-cone.svg?raw";
+import trainSvg from "../icons/train.svg?raw";
+import tramSvg from "../icons/tram.svg?raw";
+import warningSvg from "../icons/alert-triangle.svg?raw";
+import webcamSvg from "../icons/webcam.svg?raw";
+import planeSvg from "../icons/plane.svg?raw";
 import type { Map as MapLibre } from "maplibre-gl";
 
-// maplibre draws images, not svg. so each lucide icon is drawn once on a canvas, in a dark
-// square with a colored edge, and added to the map as an image per color it is used in
-
-/** the lucide icons the map uses */
-export const icons = {
-  ambulance: Ambulance,
-  bike: Bike,
-  bridge: Bridge,
-  car: CarFront,
-  cctv: Cctv,
-  alert: CircleAlert,
-  construction: Construction,
-  extinguisher: FireExtinguisher,
-  flame: Flame,
-  hospital: Hospital,
-  buoy: LifeBuoy,
-  closed: OctagonX,
-  shield: Shield,
-  signpost: Signpost,
-  parking: SquareParking,
-  cone: TrafficCone,
-  train: TrainFront,
-  tram: TramFront,
-  warning: TriangleAlert,
-  waves: Waves,
-  webcam: Webcam,
-  wind: Wind,
-} satisfies Record<string, IconNode>;
+const icons = {
+  ambulance: ambulanceSvg,
+  bike: bikeSvg,
+  bridge: bridgeSvg,
+  car: carSvg,
+  cctv: cctvSvg,
+  alert: alertSvg,
+  construction: constructionSvg,
+  extinguisher: extinguisherSvg,
+  flame: flameSvg,
+  hospital: hospitalSvg,
+  buoy: buoySvg,
+  closed: closedSvg,
+  shield: shieldSvg,
+  signpost: signpostSvg,
+  parking: parkingSvg,
+  cone: coneSvg,
+  train: trainSvg,
+  tram: tramSvg,
+  warning: warningSvg,
+  webcam: webcamSvg,
+};
 
 export type IconName = keyof typeof icons;
 
@@ -83,21 +73,22 @@ function canvas(width: number, height: number) {
   return context;
 }
 
-function svgOf(icon: IconNode, color: string) {
-  const children = icon
-    .map(([tag, attributes]) => {
-      const pairs = Object.entries(attributes).map(([name, value]) => `${name}="${value ?? ""}"`);
-      return `<${tag} ${pairs.join(" ")}/>`;
-    })
-    .join("");
+async function decodeIcon(svg: string, color: string) {
+  const image = new Image();
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg.replaceAll("currentColor", color))}`;
+  await image.decode();
+  return image;
+}
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${children}</svg>`;
+export async function planeIcon(size: number) {
+  const image = await decodeIcon(planeSvg, "#fff");
+  const context = canvas(size / pixelRatio, size / pixelRatio);
+  context.drawImage(image, 0, 0, size / pixelRatio, size / pixelRatio);
+  return context.getImageData(0, 0, size, size);
 }
 
 async function markerData(icon: IconName, color: string) {
-  const image = new Image();
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgOf(icons[icon], color))}`;
-  await image.decode();
+  const image = await decodeIcon(icons[icon], color);
 
   const context = canvas(markerSize, markerSize);
   context.beginPath();

@@ -1,7 +1,6 @@
 import { feedHub } from "#lib/feed-hub.server";
 import type {
   Aircraft,
-  AirQuality,
   Energy,
   Incident,
   NewsItem,
@@ -11,7 +10,6 @@ import type {
   Snapshot,
   Train,
   Vehicle,
-  WaterLevel,
   Weather,
   Webcam,
   WeatherWarning,
@@ -61,16 +59,8 @@ export const fetchTraffic = createServerFn().handler(
   (): Promise<Snapshot<Record<string, number>>> => feedHub().traffic(),
 );
 
-export const fetchAirQuality = createServerFn().handler((): Promise<Snapshot<Array<AirQuality>>> =>
-  feedHub().airQuality(),
-);
-
 export const fetchParking = createServerFn().handler((): Promise<Snapshot<Array<Parking>>> =>
   feedHub().parking(),
-);
-
-export const fetchWater = createServerFn().handler((): Promise<Snapshot<Array<WaterLevel>>> =>
-  feedHub().water(),
 );
 
 export const fetchWebcams = createServerFn().handler((): Promise<Snapshot<Array<Webcam>>> =>

@@ -37,7 +37,7 @@ export function TransitStats({ vehicles, trains }: TransitStatsProps) {
         />
       </div>
 
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 label">
+      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[0.625rem] tracking-[0.08em] text-dim uppercase">
         {[...counts].map(([kind, count]) => (
           <li key={kind} className="flex items-center gap-1.5">
             <span className="size-1.5" style={{ backgroundColor: vehicleColors[kind] }} />
@@ -58,7 +58,9 @@ export function TransitStats({ vehicles, trains }: TransitStatsProps) {
 
       {worst.length > 0 && (
         <div>
-          <h3 className="label">meeste vertraging</h3>
+          <h3 className="text-[0.625rem] tracking-[0.08em] text-dim uppercase">
+            meeste vertraging
+          </h3>
           <ul className="mt-1.5 space-y-1">
             {worst.map((vehicle) => (
               <li key={vehicle.id} className="flex items-baseline justify-between gap-2">

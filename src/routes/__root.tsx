@@ -24,11 +24,11 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="bg-void scheme-dark">
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body className="overflow-hidden font-mono text-sm text-text antialiased [font-synthesis:none]">
         {children}
         <Scripts />
       </body>
@@ -39,7 +39,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 function NotFound() {
   return (
     <main className="grid h-dvh place-items-center">
-      <p className="label text-alert">404 // signal lost</p>
+      <p className="text-[0.625rem] tracking-[0.08em] text-alert uppercase">404 // signal lost</p>
     </main>
   );
 }

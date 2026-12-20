@@ -36,7 +36,7 @@ interface ParkingGroupProps {
 function ParkingGroup({ title, places, onSelect }: ParkingGroupProps) {
   return (
     <section>
-      <h3 className="mb-1 px-2 label">{title}</h3>
+      <h3 className="mb-1 px-2 text-[0.625rem] tracking-[0.08em] text-dim uppercase">{title}</h3>
       {places.length === 0 ? (
         <p className="px-2 text-dim">geen data</p>
       ) : (
@@ -51,7 +51,7 @@ function ParkingGroup({ title, places, onSelect }: ParkingGroupProps) {
                   type="button"
                   ref={hapticTrigger}
                   onClick={() => onSelect(place)}
-                  className="w-full pressable-row px-2 py-1.5 text-left hover:bg-white/5"
+                  className="w-full cursor-pointer px-2 py-1.5 text-left transition-[transform,background-color,opacity] duration-150 ease-out hover:bg-white/5 active:scale-[0.985]"
                 >
                   <div className="flex items-baseline gap-2">
                     <span className="truncate">{place.name}</span>

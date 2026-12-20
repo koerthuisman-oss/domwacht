@@ -48,7 +48,7 @@ export function IncidentList({
   }
 
   return (
-    <ol ref={list} className="px-1.5 pb-3">
+    <ol ref={list} className="grid gap-2 px-2">
       {incidents.map((incident) => {
         const color = disciplineColors[incident.discipline];
         const selected = incident.id === selectedId;
@@ -59,32 +59,37 @@ export function IncidentList({
           <li
             key={incident.id}
             data-id={incident.id}
-            className={cn(!initialIds.has(incident.id) && "arriving")}
+            className={cn(
+              !initialIds.has(incident.id) &&
+                "grid grid-rows-[1fr] transition-[grid-template-rows,opacity,background-color] duration-[320ms,240ms,1800ms] ease-out *:min-h-0 *:overflow-hidden motion-reduce:transition-[opacity,background-color] motion-reduce:duration-[200ms,1800ms] starting:grid-rows-[0fr] starting:bg-glow/15 starting:opacity-0",
+            )}
           >
             <div>
               <button
                 type="button"
                 ref={incident.place ? hapticTrigger : undefined}
+                style={{ borderLeftColor: color }}
                 aria-current={selected}
                 disabled={!incident.place}
                 onClick={() => onSelect(incident)}
                 className={cn(
-                  "w-full pressable-row p-2 text-left not-disabled:hover:bg-white/5",
-                  old && !selected && "opacity-45 hover:opacity-100",
-                  selected && "bg-white/8 shadow-[inset_2px_0] shadow-glow",
+                  "w-full cursor-pointer border-l-2 bg-white/4 p-3 text-left wrap-anywhere transition-[transform,background-color,opacity] duration-150 ease-out not-disabled:hover:bg-white/8 active:scale-[0.985] disabled:cursor-default",
+                  old && !selected && "opacity-80 hover:opacity-100",
+                  selected && "bg-glow/12 shadow-[inset_2px_0] shadow-glow",
                 )}
               >
-                <div className="flex items-center gap-2 label">
-                  <span className="size-1.5 shrink-0" style={{ backgroundColor: color }} />
-                  <span style={{ color }}>{incident.discipline}</span>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.625rem] tracking-[0.08em] text-dim uppercase">
+                  <span className="text-dim">{incident.discipline}</span>
                   {incident.priority === 1 && <span className="text-alert">prio 1</span>}
                   <span className="ml-auto tabular-nums">
-                    {formatTime(incident.time)} · {formatAge(incident.time, now)}
+                    {`${formatTime(incident.time)} · ${formatAge(incident.time, now)}`}
                   </span>
                 </div>
-                <p className="mt-1 leading-snug text-pretty">{incident.message}</p>
-                <p className="mt-0.5 truncate text-dim">
-                  {incident.place ? `⌖ ${incident.place.name}` : "⌖ geen locatie"}
+                <p className="my-1 text-[0.9375rem] leading-snug font-medium text-pretty">
+                  {incident.message}
+                </p>
+                <p className="text-xs text-dim">
+                  {incident.place?.name ?? "geen locatie"}
                   {incident.place?.precision === "town" && " · ongeveer"}
                 </p>
                 {(links.get(incident.id)?.length ?? 0) > 0 && (
@@ -92,7 +97,10 @@ export function IncidentList({
                     {links.get(incident.id)?.map((link) => (
                       <li
                         key={`${link.kind}:${link.label}`}
-                        className={cn("px-1.5 py-0.5 label ring-1", linkColors[link.kind])}
+                        className={cn(
+                          "px-1.5 py-0.5 text-[0.625rem] tracking-[0.08em] text-dim uppercase ring-1",
+                          linkColors[link.kind],
+                        )}
                       >
                         {link.kind} · {link.label}
                       </li>

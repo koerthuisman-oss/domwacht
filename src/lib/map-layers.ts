@@ -1,9 +1,8 @@
 import { formatDelay } from "#lib/format";
-import { addBadgeImage, addMarkerImages, badgeImage, markerImage } from "#lib/map-icons";
+import { addBadgeImage, addMarkerImages, badgeImage, markerImage, planeIcon } from "#lib/map-icons";
 import type { IconName } from "#lib/map-icons";
 import {
   aircraftColor,
-  airQualityColor,
   disciplineColors,
   lateAfter,
   occupancyColor,
@@ -12,11 +11,9 @@ import {
   trainColor,
   traumaColor,
   vehicleColors,
-  waterColor,
 } from "#lib/palette";
 import type {
   Aircraft,
-  AirQuality,
   Discipline,
   Incident,
   LonLat,
@@ -26,7 +23,6 @@ import type {
   RoadEventKind,
   Train,
   Vehicle,
-  WaterLevel,
   Webcam,
 } from "#lib/types";
 import { positionAt } from "#lib/vehicle-path";
@@ -53,9 +49,7 @@ export const layerNames = [
   "incidents",
   "aircraft",
   "roads",
-  "air",
   "parking",
-  "water",
   "cameras",
   "luchtfoto",
   "radar",
@@ -72,9 +66,7 @@ export const layerGroups = {
   incidents: ["incident-pulse", "incidents", "incident-selected"],
   aircraft: ["aircraft"],
   roads: ["traffic", "roads"],
-  air: ["air"],
   parking: ["parking", "parking-labels"],
-  water: ["water-levels", "water-level-labels"],
   cameras: ["cameras", "webcams"],
   luchtfoto: ["luchtfoto", "luchtfoto-shade"],
   radar: ["radar"],
@@ -134,12 +126,10 @@ const markers: Array<[IconName, string]> = [
     disciplineColors[discipline],
   ]),
   ...entriesOf(roadIcons).map(([kind, icon]): [IconName, string] => [icon, roadColors[kind]]),
-  ...[1, 4, 7, 9, 11].map((index): [IconName, string] => ["wind", airQualityColor(index)]),
   ...[0, 0.2, 1].flatMap((share): Array<[IconName, string]> => [
     ["bike", occupancyColor(share, 1)],
     ["parking", occupancyColor(share, 1)],
   ]),
-  ["waves", waterColor],
   ...Object.values(placeKinds).map(({ icon, color }): [IconName, string] => [icon, color]),
   ...Object.values(cameraKinds).map(({ color }): [IconName, string] => ["cctv", color]),
   ["webcam", webcamColor],
@@ -298,16 +288,6 @@ export const roadPoints = (events: Array<RoadEvent>) =>
     }),
   );
 
-export const airPoints = (stations: Array<AirQuality>) =>
-  points(
-    stations,
-    (station) => station,
-    (station) => ({
-      icon: markerImage("wind", airQualityColor(station.index)),
-      label: `luchtkwaliteit ${station.index}/11 · ${station.name}`,
-    }),
-  );
-
 export const parkingPoints = (parkings: Array<Parking>) =>
   points(
     parkings,
@@ -321,17 +301,6 @@ export const parkingPoints = (parkings: Array<Parking>) =>
         label: `${parking.kind === "fiets" ? "fietsenstalling" : "parkeergarage"} ${parking.name} · ${parking.free} van ${parking.capacity} vrij`,
       };
     },
-  );
-
-export const waterPoints = (levels: Array<WaterLevel>) =>
-  points(
-    levels,
-    (level) => level,
-    (level) => ({
-      icon: markerImage("waves", waterColor),
-      level: `${level.level} cm`,
-      label: `waterstand ${level.name} · ${level.level} cm t.o.v. NAP`,
-    }),
   );
 
 /** the archived incidents, weighted by how urgent they were */
@@ -665,31 +634,11 @@ function addProvinceLayers(map: MapLibre) {
 }
 
 /** a chevron pointing up, as a signed distance field so the layer can color it */
-function planeIcon(size: number) {
-  const canvas = new OffscreenCanvas(size, size);
-  const context = canvas.getContext("2d");
-
-  if (!context) {
-    throw new Error("no 2d canvas context");
-  }
-
-  context.fillStyle = "#fff";
-  context.beginPath();
-  context.moveTo(size / 2, 1);
-  context.lineTo(size - 2, size - 2);
-  context.lineTo(size / 2, size * 0.7);
-  context.lineTo(2, size - 2);
-  context.closePath();
-  context.fill();
-
-  return context.getImageData(0, 0, size, size);
-}
-
 const empty: FeatureCollection = { type: "FeatureCollection", features: [] };
 
 /** draws the images the layers use. they must exist before the layers, or maplibre warns */
 export async function addImages(map: MapLibre) {
-  map.addImage("plane", planeIcon(32), { sdf: true });
+  map.addImage("plane", await planeIcon(32), { sdf: true });
 
   for (const color of Object.values(vehicleColors)) {
     for (const filled of [true, false]) {
@@ -771,9 +720,7 @@ export function addLayers(map: MapLibre) {
     "aircraft",
     "roads",
     "traffic",
-    "air",
     "parking",
-    "water-levels",
     "heatmap",
     "stops",
     "places",
@@ -827,28 +774,6 @@ export function addLayers(map: MapLibre) {
     },
   });
 
-  // not "water": the basemap has a layer with that name
-  map.addLayer({
-    id: "water-levels",
-    type: "symbol",
-    source: "water-levels",
-    layout: markerLayout,
-  });
-
-  map.addLayer({
-    id: "water-level-labels",
-    type: "symbol",
-    source: "water-levels",
-    minzoom: 11,
-    layout: {
-      "text-field": ["get", "level"],
-      "text-font": font,
-      "text-size": 10,
-      "text-offset": [0, 1.5],
-    },
-    paint: { "text-color": waterColor },
-  });
-
   // all in the city, close together in the centre, so they show from the city's scale
   map.addLayer({
     id: "cameras",
@@ -860,8 +785,6 @@ export function addLayers(map: MapLibre) {
 
   // a handful across the province, so at every zoom
   map.addLayer({ id: "webcams", type: "symbol", source: "webcams", layout: markerLayout });
-
-  map.addLayer({ id: "air", type: "symbol", source: "air", layout: markerLayout });
 
   map.addLayer({
     id: "parking",
@@ -1072,6 +995,9 @@ const rainViewerIndex = v.object({
 });
 
 /** shows the latest rain radar frame of rainviewer, under the data layers */
+/** the radar is gone from this zoom in, at the city's own scale the map opens at 11.5 */
+const radarMaxZoom = 10;
+
 export async function showLatestRadar(map: MapLibre) {
   const response = await fetch("https://api.rainviewer.com/public/weather-maps.json");
   if (!response.ok) {
@@ -1094,8 +1020,26 @@ export async function showLatestRadar(map: MapLibre) {
   }
 
   map.addSource("radar", { type: "raster", tiles, tileSize: 256, maxzoom: 7 });
+  // rain is weather over the region, not the streets: it shows only zoomed far out, and fades
+  // in as you leave the city instead of popping
   map.addLayer(
-    { id: "radar", type: "raster", source: "radar", paint: { "raster-opacity": 0.32 } },
+    {
+      id: "radar",
+      type: "raster",
+      source: "radar",
+      maxzoom: radarMaxZoom,
+      paint: {
+        "raster-opacity": [
+          "interpolate",
+          ["linear"],
+          ["zoom"],
+          radarMaxZoom - 1,
+          0.32,
+          radarMaxZoom,
+          0,
+        ],
+      },
+    },
     "vehicles",
   );
 }

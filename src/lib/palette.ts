@@ -25,7 +25,6 @@ export const lateAfter = 180;
 
 export const traumaColor = "#ff3b5c";
 export const trainColor = "#ffb02e";
-export const waterColor = "#5aa9ff";
 
 export const roadColors = {
   ongeval: "#ff3b5c",
@@ -36,27 +35,6 @@ export const roadColors = {
   werk: "#d9c25a",
   overig: "#6a9c98",
 } satisfies Record<RoadEventKind, string>;
-
-/** the official colors of the luchtmeetnet index, 1 good to 11 very bad */
-export function airQualityColor(index: number) {
-  if (index <= 3) {
-    return "#4fc3f7";
-  }
-
-  if (index <= 6) {
-    return "#ffd54f";
-  }
-
-  if (index <= 8) {
-    return "#ff9800";
-  }
-
-  if (index <= 10) {
-    return "#f44336";
-  }
-
-  return "#a020f0";
-}
 
 /**
  * the speed on a motorway in km/h, as the route planners show it: green when it flows, amber

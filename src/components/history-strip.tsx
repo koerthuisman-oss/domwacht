@@ -32,7 +32,7 @@ export function HistoryStrip({ incidents }: { incidents: Array<PastIncident> }) 
         current={23}
         format={(value) => `${value}`}
       />
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 label">
+      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[0.625rem] tracking-[0.08em] text-dim uppercase">
         <li>7 dagen</li>
         {[...perDiscipline].map(([discipline, count]) => (
           <li key={discipline} className="flex items-center gap-1.5">

@@ -2,16 +2,13 @@ import { BarStrip } from "#components/bar-strip";
 import { WeatherReadout } from "#components/weather-readout";
 import { useNow } from "#hooks/use-now";
 import { formatTime } from "#lib/format";
-import { airQualityColor, waterColor } from "#lib/palette";
-import type { AirQuality, Energy, WaterLevel, Weather, WeatherWarning } from "#lib/types";
+import type { Energy, Weather, WeatherWarning } from "#lib/types";
 import { cn } from "cn";
 import type { ReactNode } from "react";
 
 interface EnvironmentReadoutProps {
   weather: Weather | null;
   warnings: Array<WeatherWarning>;
-  airQuality: Array<AirQuality>;
-  water: Array<WaterLevel>;
   energy: Energy | null;
 }
 
@@ -23,14 +20,8 @@ const euro = new Intl.NumberFormat("nl", {
   minimumFractionDigits: 2,
 });
 
-/** weather, warnings, air, water and power: the state of the city's surroundings */
-export function EnvironmentReadout({
-  weather,
-  warnings,
-  airQuality,
-  water,
-  energy,
-}: EnvironmentReadoutProps) {
+/** weather, warnings and power: the state of the city's surroundings */
+export function EnvironmentReadout({ weather, warnings, energy }: EnvironmentReadoutProps) {
   const now = useNow();
   const here = warnings.filter((warning) => warning.area === "Utrecht");
   const elsewhere = warnings.length - here.length;
@@ -59,37 +50,6 @@ export function EnvironmentReadout({
         )}
       </Section>
 
-      <Section title="luchtkwaliteit (lki 1–11)">
-        {airQuality.length === 0 ? (
-          <p className="text-dim">geen metingen</p>
-        ) : (
-          <ul className="space-y-1">
-            {airQuality.map((station) => (
-              <li key={station.id} className="flex items-center gap-2">
-                <span
-                  className="size-1.5 shrink-0"
-                  style={{ backgroundColor: airQualityColor(station.index) }}
-                />
-                <span className="truncate">{station.name}</span>
-                <span className="ml-auto tabular-nums">{station.index}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-
-      <Section title="waterstand (cm t.o.v. nap)">
-        <ul className="space-y-1">
-          {water.map((level) => (
-            <li key={level.id} className="flex items-center gap-2">
-              <span className="size-1.5 shrink-0" style={{ backgroundColor: waterColor }} />
-              <span className="truncate">{level.name}</span>
-              <span className="ml-auto tabular-nums">{level.level}</span>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
       {energy && energy.prices.length > 0 && (
         <Section>
           <BarStrip
@@ -110,7 +70,9 @@ export function EnvironmentReadout({
 function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <section className="px-3.5 pb-1">
-      {title && <h3 className="mb-1.5 label">{title}</h3>}
+      {title && (
+        <h3 className="mb-1.5 text-[0.625rem] tracking-[0.08em] text-dim uppercase">{title}</h3>
+      )}
       {children}
     </section>
   );

@@ -26,11 +26,11 @@ export function BarStrip({ bars, current, format, title }: BarStripProps) {
 
   return (
     <figure>
-      <figcaption className="flex justify-between label">
+      <figcaption className="flex justify-between text-[0.625rem] tracking-[0.08em] text-dim uppercase">
         <span>{title}</span>
         {shown && (
           <span className="text-text tabular-nums">
-            {shown.label} · {format(shown.value)}
+            {`${shown.label} · ${format(shown.value)}`}
           </span>
         )}
       </figcaption>

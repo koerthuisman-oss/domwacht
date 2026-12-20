@@ -1,4 +1,4 @@
-import { airQualityColor, occupancyColor } from "#lib/palette";
+import { occupancyColor } from "#lib/palette";
 import { bounds, center, inRegion } from "#lib/region";
 // oxlint-disable-next-line import/no-namespace
 import * as fc from "fast-check";
@@ -37,19 +37,6 @@ test("the corners of the bounds are in the region", () => {
   ] as const) {
     expect(inRegion(lon, lat)).toBe(true);
   }
-});
-
-test("the air quality color only gets worse as the index goes up", () => {
-  const order = ["#4fc3f7", "#ffd54f", "#ff9800", "#f44336", "#a020f0"];
-
-  fc.assert(
-    fc.property(fc.integer({ min: 1, max: 11 }), fc.integer({ min: 1, max: 11 }), (a, b) => {
-      const [low, high] = a <= b ? [a, b] : [b, a];
-      expect(order.indexOf(airQualityColor(low))).toBeLessThanOrEqual(
-        order.indexOf(airQualityColor(high)),
-      );
-    }),
-  );
 });
 
 test("the occupancy color only gets better as more places are free", () => {

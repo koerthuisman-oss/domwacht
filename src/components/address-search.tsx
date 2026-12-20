@@ -1,3 +1,4 @@
+import { SearchIcon, XIcon } from "./icons";
 import { fetchAddresses } from "#lib/address.functions";
 import type { Address } from "#lib/types";
 import { cn } from "cn";
@@ -43,12 +44,11 @@ export function AddressSearch({ onSelect, onClear, className }: AddressSearchPro
   useEffect(() => {
     const query = text.trim();
 
+    const request = ++latest.current;
     // shorter is no search, the list hides until there is one
     if (query.length < 2) {
       return undefined;
     }
-
-    const request = ++latest.current;
 
     async function search() {
       try {
@@ -85,12 +85,16 @@ export function AddressSearch({ onSelect, onClear, className }: AddressSearchPro
   function clear() {
     setText("");
     setResults([]);
+    setAnswered("");
     setOpen(false);
     onClear();
     input.current?.focus();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (!showList && event.key !== "Escape") {
+      return;
+    }
     if (event.key === "ArrowDown" && results.length > 0) {
       event.preventDefault();
       setOpen(true);
@@ -119,7 +123,15 @@ export function AddressSearch({ onSelect, onClear, className }: AddressSearchPro
   }
 
   const query = text.trim();
-  const showList = open && query.length >= 2 && (results.length > 0 || answered === query);
+  const showList = open && query.length >= 2 && answered === query;
+
+  useEffect(() => {
+    if (showList && active >= 0) {
+      container.current
+        ?.querySelector('[aria-current="true"]')
+        ?.scrollIntoView({ block: "nearest" });
+    }
+  }, [active, showList]);
 
   return (
     <div
@@ -132,38 +144,27 @@ export function AddressSearch({ onSelect, onClear, className }: AddressSearchPro
         }
       }}
     >
-      <div className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-white/5 px-2 focus-within:border-glow/60">
-        <svg
-          aria-hidden="true"
-          className="shrink-0 text-dim"
-          width="13"
-          height="13"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeWidth="1.6"
-        >
-          <circle cx="7" cy="7" r="5" />
-          <path d="m11 11 3.5 3.5" />
-        </svg>
+      <div className="flex h-11 items-center gap-1.5">
+        <SearchIcon aria-hidden="true" className="shrink-0 text-dim" width="13" height="13" />
         <input
           ref={input}
           type="search"
+          maxLength={100}
           aria-label="Zoek een adres"
           aria-controls={listId}
-          placeholder="zoek een adres"
+          placeholder="Zoek een adres"
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="search"
           value={text}
           onChange={(event) => {
             setText(event.target.value);
+            setActive(-1);
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          className="min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-faint sm:text-xs [&::-webkit-search-cancel-button]:hidden"
+          className="min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-faint [&::-webkit-search-cancel-button]:hidden"
         />
         {text && (
           <button
@@ -172,7 +173,7 @@ export function AddressSearch({ onSelect, onClear, className }: AddressSearchPro
             onClick={clear}
             className="shrink-0 cursor-pointer px-0.5 text-dim hover:text-glow"
           >
-            ×
+            <XIcon width={16} height={16} className="mx-auto" aria-hidden="true" />
           </button>
         )}
       </div>
@@ -181,8 +182,7 @@ export function AddressSearch({ onSelect, onClear, className }: AddressSearchPro
         <ul
           id={listId}
           aria-label="Gevonden adressen"
-          // solid: a backdrop blur doesn't work inside the glass of the bar it hangs from
-          className="absolute top-full left-0 z-10 mt-1 w-full overflow-clip rounded-lg border border-line bg-[#041215] py-1 shadow-lg lg:w-96"
+          className="absolute top-full left-0 z-10 mt-1 max-h-[55dvh] w-full max-w-96 overflow-y-auto overscroll-contain border border-line bg-panel/95 shadow-lg"
         >
           {results.map((address, index) => (
             <li key={address.id}>
@@ -191,15 +191,17 @@ export function AddressSearch({ onSelect, onClear, className }: AddressSearchPro
                 aria-current={index === active}
                 onClick={() => pick(address)}
                 onMouseEnter={() => setActive(index)}
-                className="flex w-full cursor-pointer items-baseline justify-between gap-3 px-2.5 py-1.5 text-left text-xs aria-current:bg-glow/15 aria-current:text-glow"
+                className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2.5 text-left text-xs aria-current:bg-glow/15 aria-current:text-glow"
               >
-                <span className="truncate">{address.name}</span>
-                <span className="shrink-0 label">{kindLabel[address.kind]}</span>
+                <span className="min-w-0 wrap-anywhere">{address.name}</span>
+                <span className="shrink-0 text-[0.625rem] tracking-[0.08em] text-dim uppercase">
+                  {kindLabel[address.kind]}
+                </span>
               </button>
             </li>
           ))}
           {results.length === 0 && (
-            <li className="px-2.5 py-1.5 label">
+            <li className="px-3 py-2.5 text-[0.625rem] tracking-[0.08em] text-dim uppercase">
               {failed ? "zoeken lukt nu niet" : "geen adres gevonden in de provincie"}
             </li>
           )}

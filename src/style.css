@@ -3,11 +3,11 @@
 @import "@fontsource/dm-mono/400.css";
 @import "@fontsource/dm-mono/500.css";
 @import "maplibre-gl/dist/maplibre-gl.css";
-@import "rounded-drawer/style.css";
 
 @theme {
   --color-*: initial;
   --color-void: #02070a;
+  --color-panel: #041215;
   --color-text: #d4fbf6;
   --color-dim: #6a9c98;
   --color-faint: #34524f;
@@ -15,8 +15,6 @@
   --color-amber: #ffb02e;
   --color-alert: #ff3b5c;
   --color-ok: #7dff7a;
-  --color-lime: #c4f542;
-  --color-location: #2681ff;
   --color-rain: #5aa9ff;
   --color-line: #ffffff12;
   --color-white: #ffffff;
@@ -27,15 +25,13 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
-  --animate-materialize: materialize 420ms var(--ease-out) both;
   --animate-ping-once: ping-once 900ms var(--ease-out) both;
-
-  @keyframes materialize {
-    from {
-      opacity: 0;
-      transform: var(--enter, none);
-    }
-  }
+  /* panels enter once, from the edge they live on. backwards only, so a fold can fade them after */
+  --animate-enter-top: enter-top 480ms var(--ease-out) backwards;
+  --animate-enter-left: enter-left 480ms var(--ease-out) backwards;
+  --animate-enter-bottom: enter-bottom 480ms var(--ease-out) backwards;
+  /* a new tab's content settles in. short, since tabs switch often */
+  --animate-settle: settle 180ms var(--ease-out) backwards;
 
   @keyframes ping-once {
     from {
@@ -47,265 +43,28 @@
       transform: scale(3.5);
     }
   }
-}
-
-:root {
-  @apply bg-void scheme-dark;
-}
-
-/* on the body, not the root: a root font size would shrink every rem with it */
-body {
-  @apply font-mono text-xs text-text antialiased;
-  /* dm mono stops at 500. no faked bold or italic */
-  font-synthesis: none;
-}
-
-/* faint scanlines over everything, for the crt look. static, so it costs nothing per frame */
-body::after {
-  @apply pointer-events-none fixed inset-0 z-50;
-  content: "";
-  /* background: repeating-linear-gradient(transparent 0 2px, #00000021 2px 3px); */
-}
-
-/* a dark glass layer over the map. the brighter top edge is light catching the material */
-@utility glass {
-  border-radius: var(--radius-xl);
-  background: #04121599;
-  backdrop-filter: blur(18px) saturate(160%);
-
-  @media (prefers-reduced-transparency: reduce) {
-    background: #041215;
-    backdrop-filter: none;
-  }
-
-  @media (prefers-contrast: more) {
-    background: #010405;
-    border-color: var(--color-dim);
-  }
-}
-
-/* the layer drawer on a phone, in the map's dark glass */
-:root {
-  --rounded-drawer-surface: #041215;
-  --rounded-drawer-background: #02070a;
-  --rounded-drawer-text: var(--color-text);
-}
-
-/* small uppercase text wants positive tracking to stay legible */
-@utility label {
-  @apply text-[0.625rem] tracking-[0.18em] text-dim uppercase;
-}
-
-/* responds on press, before the click lands */
-@utility pressable {
-  transition:
-    transform 160ms var(--ease-out),
-    background-color 150ms ease,
-    color 150ms ease;
-
-  &:active {
-    transform: scale(0.97);
-  }
-}
-
-/* a full-width row moves less on press, or it reads as a lurch */
-@utility pressable-row {
-  transition:
-    transform 160ms var(--ease-out),
-    background-color 150ms ease,
-    opacity 300ms ease;
-
-  &:active {
-    transform: scale(0.985);
-  }
-}
-
-/* panels enter once, from the edge they live on. set --enter and --delay per panel */
-@utility materialize {
-  animation: var(--animate-materialize);
-  animation-delay: var(--delay, 0ms);
-
-  @media (prefers-reduced-motion: reduce) {
-    --enter: none;
-    animation-delay: 0ms;
-  }
-}
-
-/*
- * a row that arrives while you watch grows into the list and glows for a moment, instead of
- * shoving the rows under it down in one frame. a transition, so a quick second arrival retargets
- * it from where it is
- */
-@utility arriving {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition:
-    grid-template-rows 320ms var(--ease-out),
-    opacity 240ms var(--ease-out),
-    background-color 1800ms ease;
-
-  & > * {
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  @starting-style {
-    grid-template-rows: 0fr;
-    opacity: 0;
-    background-color: #c4f54226;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition:
-      opacity 200ms ease,
-      background-color 1800ms ease;
-  }
-}
-
-/*
- * content fades where it meets a scroll edge, instead of a hard divider. the fade on an edge
- * grows in as you scroll away from it, driven by the scroll itself, so at the very top or
- * bottom nothing is masked. where scroll-driven animations aren't supported, nothing fades
- */
-@property --fade-start {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@property --fade-end {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-@keyframes fade-start {
-  from {
-    --fade-start: 0px;
-  }
-  to {
-    --fade-start: var(--fade-start-size);
-  }
-}
-
-@keyframes fade-end {
-  from {
-    --fade-end: var(--fade-end-size);
-  }
-  to {
-    --fade-end: 0px;
-  }
-}
-
-@utility scroll-fade {
-  --fade-start-size: 10px;
-  --fade-end-size: 18px;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent,
-    #000 var(--fade-start),
-    #000 calc(100% - var(--fade-end)),
-    transparent
-  );
-  animation:
-    fade-start linear both,
-    fade-end linear both;
-  animation-timeline: scroll(self block), scroll(self block);
-  animation-range:
-    0px 24px,
-    calc(100% - 24px) 100%;
-}
-
-/* a sideways row without a scrollbar, its edges fading the same way */
-@utility scroll-x {
-  --fade-start-size: 24px;
-  --fade-end-size: 24px;
-  scrollbar-width: none;
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 var(--fade-start),
-    #000 calc(100% - var(--fade-end)),
-    transparent
-  );
-  animation:
-    fade-start linear both,
-    fade-end linear both;
-  animation-timeline: scroll(self inline), scroll(self inline);
-  animation-range:
-    0px 24px,
-    calc(100% - 24px) 100%;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-/* map popups scale in from the point they belong to */
-.maplibregl-popup-content {
-  @apply rounded-lg border border-line bg-void/90 px-3 py-2 font-mono text-xs text-text backdrop-blur-md;
-  transition:
-    opacity 160ms var(--ease-out),
-    transform 160ms var(--ease-out);
-
-  @starting-style {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    transition: opacity 160ms ease;
-
-    @starting-style {
-      transform: none;
+  @keyframes enter-top {
+    from {
+      opacity: 0;
+      transform: translateY(-10px);
     }
   }
-}
-
-.maplibregl-popup-anchor-bottom .maplibregl-popup-content {
-  transform-origin: bottom center;
-}
-.maplibregl-popup-anchor-top .maplibregl-popup-content {
-  transform-origin: top center;
-}
-.maplibregl-popup-anchor-left .maplibregl-popup-content {
-  transform-origin: center left;
-}
-.maplibregl-popup-anchor-right .maplibregl-popup-content {
-  transform-origin: center right;
-}
-
-.maplibregl-popup-tip {
-  @apply hidden;
-}
-
-.maplibregl-popup-close-button {
-  @apply hidden;
-}
-
-/* the searched address: a crosshair in the accent color, ringed once as it lands */
-.search-pin {
-  @apply pointer-events-none size-4 rounded-full border-2 border-glow bg-glow/25;
-  box-shadow: 0 0 12px var(--color-glow);
-
-  &::after {
-    @apply absolute inset-0 rounded-full border border-glow;
-    content: "";
-    animation: var(--animate-ping-once);
+  @keyframes enter-left {
+    from {
+      opacity: 0;
+      transform: translateX(-12px);
+    }
   }
-}
-
-.location-pin {
-  @apply pointer-events-none size-4 rounded-full border-2 border-white bg-location;
-  box-shadow:
-    0 0 0 5px rgb(59 130 246 / 25%),
-    0 1px 5px #0008;
-
-  &::after {
-    @apply absolute -inset-1 rounded-full border-2 border-rain bg-location/20;
-    content: "";
-    @media (prefers-reduced-motion: no-preference) {
-      animation: ping-once 2s ease-out infinite;
+  @keyframes enter-bottom {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  @keyframes settle {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
     }
   }
 }

@@ -33,8 +33,6 @@ without a key:
 - [ndw](https://opendata.ndw.nu): jams, accidents, obstacles, closures, roadworks and bridge openings,
   and the speed every detection loop on the motorways measures each minute, which colors the
   motorways green, amber, red or dark red
-- [luchtmeetnet](https://www.luchtmeetnet.nl): the air quality index of the stations in the region
-- [rijkswaterstaat](https://waterinfo.rws.nl): water levels on the lek, the vecht and the canals
 - [meteoalarm](https://meteoalarm.org): the knmi weather warnings
 - [energyzero](https://www.energyzero.nl): today's hourly power prices
 - [veiligstallen](https://www.veiligstallen.nl) and the p-route data: free places in bicycle garages
@@ -42,7 +40,7 @@ without a key:
 - [rainviewer](https://www.rainviewer.com), [buienradar](https://www.buienradar.nl): rain radar and
   the weather in de bilt
 - [rtv utrecht](https://www.rtvutrecht.nl) and [ad utrecht](https://www.ad.nl/utrecht): local news
-- [lucide](https://lucide.dev): the map's icons
+- [Lunicons](https://lunicons.app): interface and map icons
 - [openfreemap](https://openfreemap.org): map tiles, and the shops, food, care, culture and schools
   in them, shown from zoom 14
 - [openstreetmap](https://www.openstreetmap.org) via overpass: train and tram stations,

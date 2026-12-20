@@ -34,9 +34,9 @@ export function RoadList({ events, onSelect }: RoadListProps) {
             type="button"
             ref={hapticTrigger}
             onClick={() => onSelect(event)}
-            className="w-full pressable-row p-2 text-left hover:bg-white/5"
+            className="w-full cursor-pointer p-2 text-left transition-[transform,background-color,opacity] duration-150 ease-out hover:bg-white/5 active:scale-[0.985]"
           >
-            <div className="flex items-center gap-2 label">
+            <div className="flex items-center gap-2 text-[0.625rem] tracking-[0.08em] text-dim uppercase">
               <span
                 className="size-1.5 shrink-0"
                 style={{ backgroundColor: roadColors[event.kind] }}

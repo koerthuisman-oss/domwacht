@@ -1,0 +1,23 @@
+import type { SVGProps } from "react";
+
+export function CloudSunIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      width="24"
+      height="24"
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M8 18C8 16.34 9.34 15 11 15C11.03 15 11.07 15 11.1 15C11.56 12.72 13.58 11 16 11C18.76 11 21 13.24 21 16C21 18.76 18.76 21 16 21H11C9.34 21 8 19.66 8 18Z" />
+      <path d="M5 12H3" />
+      <path d="M7.09 7.09L5.64 5.64" />
+      <path d="M12 5V3" />
+    </svg>
+  );
+}
