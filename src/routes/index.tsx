@@ -165,8 +165,9 @@ function Dashboard() {
 
   const flyTo = (place: LonLat) => setFocus({ lon: place.lon, lat: place.lat });
 
-  // an address is a front door, a street a few blocks, a town the whole of it
-  const searchZoom = { adres: 18, weg: 16.5, woonplaats: 13 } satisfies Record<
+  // an address is a front door with the street around it, a street a few blocks, a town the whole
+  // of it. closer than 17 the camera stands between the 3d buildings and turning it is no use
+  const searchZoom = { adres: 17, weg: 16.5, woonplaats: 13 } satisfies Record<
     Address["kind"],
     number
   >;

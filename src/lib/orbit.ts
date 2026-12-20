@@ -1,15 +1,13 @@
 import type { Map as MapLibre } from "maplibre-gl";
 
-// ctrl-click on a mac is a right click: no context menu mid-turn
+// a right drag turns, and ctrl-click on a mac is a right click: no context menu on the map
 function menu(event: MouseEvent) {
-  if (event.ctrlKey) {
-    event.preventDefault();
-  }
+  event.preventDefault();
 }
 
 /**
- * camera controls like google maps: a drag pans, a drag with ctrl or shift held turns and tilts
- * the camera around the middle of the screen. the wheel zooms toward the cursor, and touch keeps
+ * camera controls like google maps: a drag pans, a drag with ctrl or shift held, or with the right
+ * button, turns and tilts the camera around the middle of the screen. the wheel zooms toward the cursor, and touch keeps
  * maplibre's pinch, twist and two-finger tilt. returns the cleanup
  */
 export function orbitCamera(map: MapLibre) {
@@ -26,11 +24,12 @@ export function orbitCamera(map: MapLibre) {
 
   // pointer events fire before the mouse events maplibre listens to, so it never starts a pan
   function start(event: PointerEvent) {
-    if (event.pointerType !== "mouse" || event.button !== 0) {
+    if (event.pointerType !== "mouse") {
       return;
     }
 
-    if (!event.ctrlKey && !event.shiftKey && !event.metaKey) {
+    const held = event.ctrlKey || event.shiftKey || event.metaKey;
+    if (!(event.button === 0 && held) && event.button !== 2) {
       return;
     }
 

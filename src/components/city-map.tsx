@@ -28,6 +28,7 @@ import {
   setBasemapLines,
   webcamPoints,
 } from "#lib/map-layers";
+import { MapControls } from "#components/map-controls";
 import { orbitCamera } from "#lib/orbit";
 import type { LayerName, TrafficShape, WebcamProperties } from "#lib/map-layers";
 import { center } from "#lib/region";
@@ -46,6 +47,7 @@ import { cn } from "cn";
 import type { GeoJSONSource, Map as MapLibre, Marker, Popup } from "maplibre-gl";
 import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 // Keep the tip of the tower below the controls, including on short screens.
 function frameDom(map: MapLibre) {
@@ -495,6 +497,8 @@ export function CityMap({
         data-ready={map ? "" : undefined}
         className="size-full opacity-0 transition-opacity duration-200 ease-out data-ready:opacity-100"
       />
+      {/* in the free part of the screen, so the panels never cover them */}
+      {map && viewport?.current && createPortal(<MapControls map={map} />, viewport.current)}
     </div>
   );
 }
